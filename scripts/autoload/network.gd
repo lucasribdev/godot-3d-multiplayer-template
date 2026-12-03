@@ -5,7 +5,7 @@ signal server_disconnected
 
 const SERVER_ADDRESS: String = "127.0.0.1"
 const SERVER_PORT: int = 8080
-const MAX_PLAYERS: int = 10
+const MAX_PLAYERS: int = 4
 const MAX_NICK_LENGTH := 24
 const MAX_ADDRESS_LENGTH := 253
 
@@ -22,9 +22,9 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_ok)
 
 
-func start_host(nickname: String, skin_color_str: String):
+func start_host(nickname: String, skin_color_str: String, dedicated := false):
 	var peer = ENetMultiplayerPeer.new()
-	var error = peer.create_server(SERVER_PORT, MAX_PLAYERS)
+	var error = peer.create_server(SERVER_PORT, MAX_PLAYERS if dedicated else MAX_PLAYERS - 1)
 	if error:
 		return error
 
@@ -35,20 +35,20 @@ func start_host(nickname: String, skin_color_str: String):
 	player_info["nick"] = sanitize_nickname(nickname, "Host_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
 
-	if DisplayServer.get_name() == "headless":
+	if dedicated:
 		return
 
 	players[1] = player_info
 	player_connected.emit(1, player_info)
 
 
-func join_game(nickname: String, skin_color_str: String, address: String = SERVER_ADDRESS):
+func join_game(nickname: String, skin_color_str: String, address := SERVER_ADDRESS, port := SERVER_PORT):
 	address = sanitize_address(address)
-	if address.is_empty():
+	if address.is_empty() or port < 1 or port > 65535:
 		return ERR_INVALID_PARAMETER
 
 	var peer = ENetMultiplayerPeer.new()
-	var error = peer.create_client(address, SERVER_PORT)
+	var error = peer.create_client(address, port)
 	if error:
 		return error
 

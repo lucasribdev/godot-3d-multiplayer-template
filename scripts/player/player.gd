@@ -1,3 +1,5 @@
+# gdlint: disable=max-public-methods
+# Existing character RPCs share this script with the two seat transitions.
 class_name Character
 extends CharacterBody3D
 
@@ -60,6 +62,23 @@ var has_double_jumped = false
 var is_attacking := false
 var is_collecting := false
 
+var walking_epoch := 0
+# Keep the owner-driven position stream on foot. Ignore stale snapshots after a host-approved exit.
+var walking_position: Vector4:
+	get:
+		var point := _on_foot_position if is_instance_valid(_vehicle_seat) else position
+		return Vector4(point.x, point.y, point.z, walking_epoch)
+	set(sample):
+		if not is_instance_valid(_vehicle_seat) and sample.is_finite() and sample.w == float(walking_epoch):
+			position = Vector3(sample.x, sample.y, sample.z)
+
+var is_in_vehicle: bool:
+	get:
+		return is_instance_valid(_vehicle_seat)
+var walking_collision_mask: int:
+	get:
+		return _on_foot_collision.y if is_in_vehicle else collision_mask
+
 var _current_speed: float
 var _spawn_point = Vector3(0, 5, 0)
 var _animation_sequence := 0
@@ -72,8 +91,14 @@ var _server_pickup_animation_started_msec := -1
 var _last_server_pickup_request_msec := -PICKUP_REQUEST_COOLDOWN_MSEC
 var _pickup_area_camera_yaw_offset := 0.0
 var _equipped_hat_visual_id := ""
+var _vehicle_seat: Marker3D
+var _vehicle_camera_exclusion := RID()
+var _on_foot_collision := Vector2i.ZERO
+var _on_foot_position := Vector3.ZERO
 
 @onready var nickname: Label3D = $PlayerNick/Nickname
+@onready var walking_shape: CollisionShape3D = $CollisionShape3D
+@onready var _camera_arm: SpringArm3D = $SpringArmOffset/SpringArm3D
 
 @onready var _bottom_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/Bottom")
 @onready var _chest_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/Chest")
@@ -152,7 +177,50 @@ func _align_pickup_area_with_camera() -> void:
 	_pickup_area.global_rotation = pickup_rotation
 
 
+func sit_in_vehicle(anchor: Marker3D, vehicle_rid: RID) -> void:
+	if _vehicle_seat == anchor:
+		return
+	if not is_in_vehicle:
+		_on_foot_collision = Vector2i(collision_layer, collision_mask)
+		_on_foot_position = position
+		collision_layer = 0
+		collision_mask = 0
+		_vehicle_camera_exclusion = vehicle_rid
+		_camera_arm.add_excluded_object(vehicle_rid)
+		is_attacking = false
+		is_collecting = false
+		_server_pickup_animation_started_msec = -1
+		_last_requested_animation = &""
+		_body.play_animation_state(&"Idle")
+	_vehicle_seat = anchor
+	velocity = Vector3.ZERO
+	_follow_vehicle_seat()
+
+
+func leave_vehicle_at(point: Vector3, epoch: int) -> void:
+	# Apply the host's world-space pose before reenabling the walking body.
+	global_position = point
+	walking_epoch = epoch
+	velocity = Vector3.ZERO
+	if is_in_vehicle:
+		_vehicle_seat = null
+		_camera_arm.remove_excluded_object(_vehicle_camera_exclusion)
+		_vehicle_camera_exclusion = RID()
+		collision_layer = _on_foot_collision.x
+		collision_mask = _on_foot_collision.y
+	reset_physics_interpolation()
+
+
+func _follow_vehicle_seat() -> void:
+	global_position = _vehicle_seat.global_position
+	var forward := _vehicle_seat.global_basis.z
+	_body.global_rotation = Vector3(0, atan2(-forward.x, -forward.z), 0)
+
+
 func _physics_process(delta):
+	if is_in_vehicle:
+		_follow_vehicle_seat()
+		return
 	if not multiplayer.has_multiplayer_peer() or not is_multiplayer_authority():
 		return
 
@@ -253,7 +321,7 @@ func _request_animation(state: StringName, restart: bool = false) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_animation_state(state: StringName) -> void:
-	if not multiplayer.is_server() or not _is_owner_request():
+	if is_in_vehicle or not multiplayer.is_server() or not _is_owner_request():
 		return
 	if not ALLOWED_ANIMATION_STATES.has(state):
 		return
@@ -296,6 +364,8 @@ func _server_publish_animation(state: StringName) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func sync_animation_state(state: StringName, sequence: int) -> void:
+	if is_in_vehicle:
+		return
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id != 1 and not (sender_id == 0 and multiplayer.is_server()):
 		return
@@ -320,6 +390,8 @@ func _push_collided_items() -> void:
 
 
 func _process(_delta):
+	if is_in_vehicle:
+		_follow_vehicle_seat()
 	if not multiplayer.has_multiplayer_peer():
 		return
 	if not is_multiplayer_authority():
@@ -334,7 +406,8 @@ func _process(_delta):
 	_first_person_hud.visible = (
 		first_person and not camera_input_blocked and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	)
-	_check_out_of_bounds()
+	if not is_in_vehicle:
+		_check_out_of_bounds()
 
 
 func _freeze():
@@ -805,7 +878,7 @@ func pickup() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_pickup() -> void:
-	if not multiplayer.is_server() or not _is_owner_request():
+	if is_in_vehicle or not multiplayer.is_server() or not _is_owner_request():
 		return
 	var now := Time.get_ticks_msec()
 	if now - _last_server_pickup_request_msec < PICKUP_REQUEST_COOLDOWN_MSEC:

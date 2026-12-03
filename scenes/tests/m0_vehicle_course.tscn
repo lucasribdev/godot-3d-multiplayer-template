@@ -1,0 +1,252 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/vehicles/prototype_vehicle.tscn" id="1_vehicle"]
+[ext_resource type="Script" path="res://tests/m0_vehicle_course.gd" id="2_course"]
+
+[sub_resource type="Environment" id="Environment_course"]
+background_mode = 1
+background_color = Color(0.35, 0.45, 0.55, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.83, 0.89, 1, 1)
+ambient_light_energy = 0.65
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
+albedo_color = Color(0.24, 0.28, 0.31, 1)
+roughness = 0.96
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ramp"]
+albedo_color = Color(0.28, 0.37, 0.43, 1)
+roughness = 0.96
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mark"]
+albedo_color = Color(0.38, 0.86, 0.93, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_finish"]
+albedo_color = Color(1, 0.83, 0.29, 1)
+roughness = 0.9
+
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Ground"]
+size = Vector3(64, 0.4, 46)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Ground"]
+material = SubResource("StandardMaterial3D_ground")
+size = Vector3(64, 0.4, 46)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Ramp"]
+size = Vector3(8.089499, 0.4, 8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Ramp"]
+material = SubResource("StandardMaterial3D_ramp")
+size = Vector3(8.089499, 0.4, 8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Platform"]
+size = Vector3(15, 1.2, 8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Platform"]
+material = SubResource("StandardMaterial3D_ramp")
+size = Vector3(15, 1.2, 8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mark"]
+material = SubResource("StandardMaterial3D_mark")
+size = Vector3(0.18, 0.02, 1.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_finish"]
+material = SubResource("StandardMaterial3D_finish")
+size = Vector3(6, 0.02, 0.24)
+
+[node name="M0VehicleCourse" type="Node3D"]
+script = ExtResource("2_course")
+
+[node name="Vehicle" parent="." instance=ExtResource("1_vehicle")]
+position = Vector3(0, 0.58, 0)
+
+[node name="GroundGeometry" type="Node3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="GroundGeometry"]
+position = Vector3(21, -0.2, 12)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="GroundGeometry/Ground"]
+mesh = SubResource("BoxMesh_Ground")
+
+[node name="Shape" type="CollisionShape3D" parent="GroundGeometry/Ground"]
+shape = SubResource("BoxShape3D_Ground")
+
+[node name="Ramp" type="StaticBody3D" parent="GroundGeometry"]
+position = Vector3(28.029668, 0.402213, 21)
+rotation = Vector3(0, 0, 0.14889)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="GroundGeometry/Ramp"]
+mesh = SubResource("BoxMesh_Ramp")
+
+[node name="Shape" type="CollisionShape3D" parent="GroundGeometry/Ramp"]
+shape = SubResource("BoxShape3D_Ramp")
+
+[node name="Platform" type="StaticBody3D" parent="GroundGeometry"]
+position = Vector3(39.5, 0.6, 21)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="GroundGeometry/Platform"]
+mesh = SubResource("BoxMesh_Platform")
+
+[node name="Shape" type="CollisionShape3D" parent="GroundGeometry/Platform"]
+shape = SubResource("BoxShape3D_Platform")
+
+[node name="RouteMarks" type="Node3D" parent="."]
+
+[node name="Mark01" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(0, 0.021, 3)
+rotation = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark02" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(0, 0.021, 6)
+rotation = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark03" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(0, 0.021, 9)
+rotation = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark04" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(0, 0.021, 12)
+rotation = Vector3(0, 0, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark05" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(0.350501, 0.021, 14.487201)
+rotation = Vector3(0, 0.28, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark06" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(1.374704, 0.021, 16.780676)
+rotation = Vector3(0, 0.56, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark07" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(2.992835, 0.021, 18.701788)
+rotation = Vector3(0, 0.84, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark08" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(5.078858, 0.021, 20.100904)
+rotation = Vector3(0, 1.12, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark09" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(7.470296, 0.021, 20.869048)
+rotation = Vector3(0, 1.4, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark10" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(11, 0.021, 21)
+rotation = Vector3(0, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark11" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(14, 0.021, 21)
+rotation = Vector3(0, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark12" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(17, 0.021, 21)
+rotation = Vector3(0, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark13" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(20, 0.021, 21)
+rotation = Vector3(0, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark14" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(23, 0.021, 21)
+rotation = Vector3(0, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark15" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(26, 0.321, 21)
+rotation = Vector3(-0.14889, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark16" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(29, 0.771, 21)
+rotation = Vector3(-0.14889, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark17" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(33, 1.221, 21)
+rotation = Vector3(0, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="Mark18" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(36, 1.221, 21)
+rotation = Vector3(0, 1.570796, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mark")
+
+[node name="BrakeLine" type="MeshInstance3D" parent="RouteMarks"]
+position = Vector3(39, 1.221, 21)
+rotation_degrees = Vector3(0, 90, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_finish")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_course")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -32, 0)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+fov = 64.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Instructions" type="PanelContainer" parent="HUD"]
+offset_left = 18.0
+offset_top = 18.0
+
+[node name="Rows" type="VBoxContainer" parent="HUD/Instructions"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="HUD/Instructions/Rows"]
+layout_mode = 2
+text = "Pista de teste M0"
+
+[node name="Controls" type="Label" parent="HUD/Instructions/Rows"]
+layout_mode = 2
+text = "W acelera   A/D viram   S dá ré   Espaço freia"
+
+[node name="Route" type="Label" parent="HUD/Instructions/Rows"]
+layout_mode = 2
+text = "Siga as marcas azuis e freie na faixa amarela."
+
+[node name="Speed" type="Label" parent="HUD/Instructions/Rows"]
+layout_mode = 2
+text = "0 km/h"

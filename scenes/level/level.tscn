@@ -8,6 +8,9 @@
 [ext_resource type="PackedScene" uid="uid://bx7mq8t8hjn7q" path="res://scenes/ui/main_menu_ui.tscn" id="6_x9g3h"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu_ui.tscn" id="8_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/player_list_ui.tscn" id="9_player_list"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/prototype_vehicle.tscn" id="10_vehicle"]
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_seats.gd" id="11_seats"]
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_drive_sync.gd" id="12_drive_sync"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_main"]
 sky_top_color = Color(0.22, 0.46, 0.72, 1)
@@ -66,7 +69,51 @@ light_energy = 1.15
 shadow_enabled = true
 shadow_blur = 0.5
 
+[node name="Vehicle" parent="Environment" instance=ExtResource("10_vehicle")]
+position = Vector3(0, 0.4, 0)
+
+[node name="SeatDriver" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(0.44, 0.22, 0.66)
+
+[node name="SeatFront" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(-0.44, 0.22, 0.66)
+
+[node name="SeatRearLeft" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(0.44, 0.22, -0.69)
+
+[node name="SeatRearRight" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(-0.44, 0.22, -0.69)
+
 [node name="ItemContainer" type="Node3D" parent="Environment" unique_id=1445003613]
+
+[node name="VehicleSeats" type="Node" parent="." node_paths=PackedStringArray("players", "vehicle", "anchors", "message")]
+process_physics_priority = -10
+script = ExtResource("11_seats")
+players = NodePath("../PlayersContainer")
+vehicle = NodePath("../Environment/Vehicle")
+anchors = [NodePath("../Environment/Vehicle/SeatDriver"), NodePath("../Environment/Vehicle/SeatFront"), NodePath("../Environment/Vehicle/SeatRearLeft"), NodePath("../Environment/Vehicle/SeatRearRight")]
+message = NodePath("SeatHUD/Message")
+
+[node name="DriveSync" type="Node" parent="VehicleSeats"]
+script = ExtResource("12_drive_sync")
+
+[node name="SeatHUD" type="CanvasLayer" parent="VehicleSeats"]
+
+[node name="Message" type="Label" parent="VehicleSeats/SeatHUD"]
+visible = false
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -26.0
+offset_top = -54.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="PlayersContainer" type="Node3D" parent="." unique_id=1732952398 groups=["Players"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6891646, 0)

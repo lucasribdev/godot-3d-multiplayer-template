@@ -137,6 +137,57 @@ def smoke(command, logs, control, env):
             print(f"{log.name}: exit {result}\n{log.read_text().strip()}")
 
 
+def vehicle_session(engine, logs, control, env, scenario):
+    control.mkdir()
+    logs.mkdir()
+    scene = "m0_seats" if scenario == "seats" else "m0_remote"
+    args = [] if scenario == "seats" else [scenario]
+
+    with ExitStack() as workers:
+        processes = {}
+
+        def start(role):
+            log = logs / f"{role}.log"
+            profile = control / role
+            worker_env = env | {
+                f"XDG_{kind}_HOME": str(profile / kind.lower())
+                for kind in ("DATA", "CONFIG", "CACHE")
+            }
+            command = [*engine, f"res://tests/headless/{scene}.tscn", "--", *args, role, str(control)]
+            processes[role] = workers.enter_context(godot_process(command, log, worker_env)), log
+
+        def wait_flag(name):
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                for worker, log in processes.values():
+                    engine_errors(log)
+                    if worker.poll() not in (None, 0):
+                        raise RuntimeError(f"{log.stem} exited with {worker.returncode}")
+                if (control / name).is_file():
+                    return
+                time.sleep(0.05)
+            raise RuntimeError(f"{scenario} did not reach {name}")
+
+        start("server")
+        await_event(*processes["server"], "server-ready")
+        first_clients = ("alice", "bob") if scenario == "seats" else ("driver", "observer")
+        for role in first_clients:
+            start(role)
+        if scenario == "playable":
+            wait_flag("join-late")
+            start("late")
+            wait_flag("try-fifth")
+            start("fifth")
+
+        deadline = time.monotonic() + 48
+        for worker, log in processes.values():
+            status = worker.wait(timeout=max(0.1, deadline - time.monotonic()))
+            engine_errors(log)
+            if status:
+                raise RuntimeError(f"{scenario}/{log.stem} exited with {status}")
+            print(f"{scenario}/{log.name}: exit {status}\n{log.read_text().strip()}")
+
+
 def validate(logs):
     godot = os.environ.get("GODOT_BIN", "godot")
     version = subprocess.check_output([godot, "--version"], text=True, timeout=10).strip()
@@ -164,11 +215,20 @@ def validate(logs):
             run_logged([*engine, "--import"], log, timeout=120, env=env)
             engine_errors(log, cold=name == "import-cold")
         print("Cold import and repeat import passed. See the cold log for known Kurland messages.")
+        vehicle = logs / "vehicle-traversals.log"
+        run_logged(
+            [*engine, "--fixed-fps", "60", "--script", "res://tests/validate_m0_vehicle.gd"],
+            vehicle, timeout=35, env=env,
+        )
+        engine_errors(vehicle)
+        print(vehicle.read_text().strip())
         with port_lock():
             log = logs / "startup.log"
             run_logged([*engine, "--quit-after", "60"], log, timeout=25, env=env)
             engine_errors(log)
             smoke(engine, logs, scratch / "control", env)
+            for scenario in ("seats", "dedicated", "playable"):
+                vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
 
 
 def main():
@@ -184,8 +244,8 @@ def main():
     try:
         validate(logs)
     except (OSError, subprocess.SubprocessError, RuntimeError) as error:
-        for log in sorted(logs.glob("*.log")):
-            print(f"--- {log.name} ---")
+        for log in sorted(logs.rglob("*.log")):
+            print(f"--- {log.relative_to(logs)} ---")
             print("\n".join(log.read_text(errors="replace").splitlines()[-12:]))
         parser.exit(1, f"Validation failed: {error}\n")
     print("Validation passed.")

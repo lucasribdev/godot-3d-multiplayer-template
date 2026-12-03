@@ -5,6 +5,7 @@ const MIN_NICKNAME_HEIGHT := 2.0
 const MAX_NICKNAME_HEIGHT := 8.0
 
 @export var player_scene: PackedScene
+@export var auto_start_dedicated_on_headless := true
 
 var chat_visible := false
 var inventory_visible := false
@@ -15,6 +16,7 @@ var _nickname_heights_requested := false
 var _nickname_height_requesters: Dictionary = {}
 
 @onready var players_container: Node3D = $PlayersContainer
+@onready var vehicle_seats: VehicleSeats = $VehicleSeats
 @onready var main_menu: MainMenuUI = $MainMenuUI
 @onready var multiplayer_chat: MultiplayerChatUI = $MultiplayerChatUI
 @onready var inventory_ui: InventoryUI = $InventoryUI
@@ -25,8 +27,12 @@ var _nickname_height_requesters: Dictionary = {}
 func _ready():
 	after_ready()
 
-	if DisplayServer.get_name() == "headless":
-		Network.start_host("", "")
+	if (
+		auto_start_dedicated_on_headless
+		and DisplayServer.get_name() == "headless"
+		and not (multiplayer.multiplayer_peer is ENetMultiplayerPeer)
+	):
+		Network.start_host("", "", true)
 
 	pause_menu.hide_menu()
 	main_menu.show_menu()
@@ -83,6 +89,7 @@ func _on_server_disconnected():
 func _reset_session_ui() -> void:
 	for child in players_container.get_children():
 		child.queue_free()
+	vehicle_seats.reset_session()
 
 	var loot_root := get_node_or_null("Environment/ItemContainer")
 	if loot_root:
@@ -141,9 +148,6 @@ func _on_join_pressed(nickname: String, skin: String, address: String):
 
 
 func _add_player(id: int, player_info: Dictionary) -> Character:
-	if DisplayServer.get_name() == "headless" and id == 1:
-		return null
-
 	if players_container.has_node(str(id)):
 		return players_container.get_node(str(id)) as Character
 
@@ -168,6 +172,7 @@ func get_spawn_point(id: int) -> Vector3:
 
 
 func _remove_player(id):
+	vehicle_seats.forget_peer(id)
 	_player_nickname_heights.erase(id)
 	if not players_container.has_node(str(id)):
 		call_deferred("_refresh_player_list")
