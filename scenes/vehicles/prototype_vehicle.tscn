@@ -1,0 +1,120 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/prototype_vehicle.gd" id="1_drive"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chassis"]
+size = Vector3(1.62, 0.48, 2.96)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+albedo_color = Color(0.93, 0.42, 0.08, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_chassis"]
+material = SubResource("StandardMaterial3D_body")
+size = Vector3(1.62, 0.48, 2.96)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cab"]
+albedo_color = Color(0.15, 0.23, 0.3, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cab"]
+material = SubResource("StandardMaterial3D_cab")
+size = Vector3(1.23, 0.46, 1.12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tire"]
+albedo_color = Color(0.095, 0.105, 0.12, 1)
+roughness = 0.91
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tire"]
+material = SubResource("StandardMaterial3D_tire")
+top_radius = 0.39
+bottom_radius = 0.39
+height = 0.32
+radial_segments = 16
+rings = 1
+
+[node name="PrototypeVehicle" type="VehicleBody3D"]
+mass = 700.0
+can_sleep = false
+collision_layer = 1
+collision_mask = 2
+script = ExtResource("1_drive")
+
+[node name="ChassisShape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.24, 0)
+shape = SubResource("BoxShape3D_chassis")
+
+[node name="Chassis" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.24, 0)
+mesh = SubResource("BoxMesh_chassis")
+
+[node name="Cab" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.7, -0.22)
+mesh = SubResource("BoxMesh_cab")
+
+[node name="FrontLeft" type="VehicleWheel3D" parent="."]
+position = Vector3(0.87, 0.04, 1.12)
+use_as_steering = true
+use_as_traction = true
+wheel_radius = 0.39
+wheel_rest_length = 0.23
+wheel_friction_slip = 3.0
+wheel_roll_influence = 0.06
+suspension_travel = 0.22
+suspension_stiffness = 22.0
+damping_compression = 0.78
+damping_relaxation = 0.92
+
+[node name="Tire" type="MeshInstance3D" parent="FrontLeft"]
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("CylinderMesh_tire")
+
+[node name="FrontRight" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.87, 0.04, 1.12)
+use_as_steering = true
+use_as_traction = true
+wheel_radius = 0.39
+wheel_rest_length = 0.23
+wheel_friction_slip = 3.0
+wheel_roll_influence = 0.06
+suspension_travel = 0.22
+suspension_stiffness = 22.0
+damping_compression = 0.78
+damping_relaxation = 0.92
+
+[node name="Tire" type="MeshInstance3D" parent="FrontRight"]
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("CylinderMesh_tire")
+
+[node name="RearLeft" type="VehicleWheel3D" parent="."]
+position = Vector3(0.87, 0.04, -1.12)
+use_as_steering = false
+use_as_traction = true
+wheel_radius = 0.39
+wheel_rest_length = 0.23
+wheel_friction_slip = 3.0
+wheel_roll_influence = 0.06
+suspension_travel = 0.22
+suspension_stiffness = 22.0
+damping_compression = 0.78
+damping_relaxation = 0.92
+
+[node name="Tire" type="MeshInstance3D" parent="RearLeft"]
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("CylinderMesh_tire")
+
+[node name="RearRight" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.87, 0.04, -1.12)
+use_as_steering = false
+use_as_traction = true
+wheel_radius = 0.39
+wheel_rest_length = 0.23
+wheel_friction_slip = 3.0
+wheel_roll_influence = 0.06
+suspension_travel = 0.22
+suspension_stiffness = 22.0
+damping_compression = 0.78
+damping_relaxation = 0.92
+
+[node name="Tire" type="MeshInstance3D" parent="RearRight"]
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("CylinderMesh_tire")
