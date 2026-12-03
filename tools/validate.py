@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Run the Linux template checks from an isolated copy of the working tree."""
+
+import argparse
+from contextlib import ExitStack, contextmanager
+import fcntl
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE_VERSION = (ROOT / "tools/godot-version").read_text().strip()
+PROJECT_PATHS = (
+    "project.godot", "icon.png", "icon.png.import", "assets", "scenes",
+    "scripts", "screenshots", "tests",
+)
+COLD_FONT_ERRORS = (
+    "Cannot open file 'res://.godot/imported/Kurland.ttf-",
+    "Failed loading resource: res://.godot/imported/Kurland.ttf-",
+    "Failed loading resource: res://assets/fonts/Kurland.ttf.",
+    "Error loading custom project font 'res://assets/fonts/Kurland.ttf'",
+)
+
+
+def snapshot_project(destination):
+    paths = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *PROJECT_PATHS],
+        cwd=ROOT,
+    )
+    for entry in set(paths.split(b"\0")) - {b""}:
+        relative = Path(os.fsdecode(entry))
+        source = ROOT / relative
+        if not source.exists():
+            continue
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
+
+def engine_errors(log, *, cold=False):
+    errors = []
+    for line in log.read_text(errors="replace").splitlines():
+        match = re.match(r"(?:SCRIPT |USER )?ERROR: (.*)", line.strip())
+        if match and not (cold and match.group(1).startswith(COLD_FONT_ERRORS)):
+            errors.append(line)
+    if errors:
+        raise RuntimeError(f"Godot errors in {log.name}: " + " | ".join(errors))
+
+
+def run_logged(command, log, *, timeout, cwd=ROOT, env=None):
+    with log.open("w") as output:
+        subprocess.run(
+            command, cwd=cwd, env=env, stdout=output,
+            stderr=subprocess.STDOUT, timeout=timeout, check=True,
+        )
+
+
+@contextmanager
+def port_lock():
+    # The production session uses a fixed UDP port. Serialise checks by user and host.
+    lock = Path(tempfile.gettempdir()) / f"godot-template-udp-8080-{os.getuid()}.lock"
+    descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "w") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("Another template validation is using UDP 8080") from error
+        yield
+
+
+@contextmanager
+def godot_process(command, log, env):
+    with log.open("w") as output:
+        process = subprocess.Popen(
+            command, env=env, stdout=output, stderr=subprocess.STDOUT,
+        )
+        try:
+            yield process
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+def await_event(process, log, event):
+    deadline = time.monotonic() + 14
+    while time.monotonic() < deadline:
+        engine_errors(log)
+        if f"SMOKE {event}" in log.read_text(errors="replace").splitlines():
+            return
+        if process.poll() is not None:
+            break
+        time.sleep(0.05)
+    raise RuntimeError(f"{log.stem} did not report {event} (exit {process.poll()})")
+
+
+def smoke(command, logs, control, env):
+    control.mkdir()
+    with ExitStack() as workers:
+        def start(role):
+            log = logs / f"{role}.log"
+            worker = workers.enter_context(godot_process(
+                [*command, "--script", "res://tests/headless/network_smoke.gd", "--", role, str(control)],
+                log, env,
+            ))
+            return worker, log
+
+        server = start("server")
+        await_event(*server, "server-ready")
+        alice = start("alice")
+        await_event(*server, "alice-registered")
+        bob = start("bob")
+        await_event(*server, "both-registered")
+        await_event(*alice, "both-replicated")
+        await_event(*bob, "both-replicated")
+        (control / "bob-leave").touch()
+        await_event(*bob, "session-closed")
+        await_event(*server, "bob-removed")
+        await_event(*alice, "bob-removed")
+        (control / "stop-server").touch()
+        await_event(*server, "session-closed")
+        await_event(*alice, "server-disconnected")
+        for worker, log in (server, alice, bob):
+            result = worker.wait(timeout=5)
+            engine_errors(log)
+            if result != 0:
+                raise RuntimeError(f"{log.stem} exited with {result}")
+            print(f"{log.name}: exit {result}\n{log.read_text().strip()}")
+
+
+def validate(logs):
+    godot = os.environ.get("GODOT_BIN", "godot")
+    version = subprocess.check_output([godot, "--version"], text=True, timeout=10).strip()
+    if version != ENGINE_VERSION:
+        raise RuntimeError(f"Expected Godot {ENGINE_VERSION}, got {version}")
+    for tool in ("gdlint", "gdformat"):
+        version = subprocess.check_output([tool, "--version"], text=True, timeout=10).strip()
+        if version != f"{tool} 4.5.0":
+            raise RuntimeError(f"Expected {tool} 4.5.0, got {version}")
+    run_logged(["gdlint", "scripts", "tests"], logs / "lint.log", timeout=60)
+    run_logged(["gdformat", "--check", "scripts", "tests"], logs / "format.log", timeout=60)
+    print("GDScript lint and formatting passed.")
+
+    with tempfile.TemporaryDirectory(prefix="godot-template-project-") as scratch:
+        scratch = Path(scratch)
+        project = scratch / "project"
+        snapshot_project(project)
+        env = os.environ | {
+            f"XDG_{kind}_HOME": str(scratch / kind.lower())
+            for kind in ("DATA", "CONFIG", "CACHE")
+        }
+        engine = [godot, "--headless", "--path", str(project)]
+        for name in ("import-cold", "import-repeat"):
+            log = logs / f"{name}.log"
+            run_logged([*engine, "--import"], log, timeout=120, env=env)
+            engine_errors(log, cold=name == "import-cold")
+        print("Cold import and repeat import passed. See the cold log for known Kurland messages.")
+        with port_lock():
+            log = logs / "startup.log"
+            run_logged([*engine, "--quit-after", "60"], log, timeout=25, env=env)
+            engine_errors(log)
+            smoke(engine, logs, scratch / "control", env)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--log-dir", type=Path, help="new directory for validation logs")
+    args = parser.parse_args()
+    if args.log_dir is None:
+        logs = Path(tempfile.mkdtemp(prefix="godot-template-validation-"))
+    else:
+        logs = args.log_dir.resolve()
+        logs.mkdir(parents=True)
+    print(f"Validation logs: {logs}", flush=True)
+    try:
+        validate(logs)
+    except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+        for log in sorted(logs.glob("*.log")):
+            print(f"--- {log.name} ---")
+            print("\n".join(log.read_text(errors="replace").splitlines()[-12:]))
+        parser.exit(1, f"Validation failed: {error}\n")
+    print("Validation passed.")
+
+
+if __name__ == "__main__":
+    main()
