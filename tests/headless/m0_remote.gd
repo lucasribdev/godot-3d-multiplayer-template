@@ -338,9 +338,11 @@ func _driver_client() -> bool:
 	if not await _wait(func(): return _flag("drop"), "moving disconnect signal"):
 		return false
 	_mark("driver-disconnecting")
-	# Simulate a lost endpoint without notifying the server.
+	# Stop the client tick before invalidating the socket without notifying the server.
+	_seats.set_physics_process(false)
 	var peer := _tree.root.multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	peer.get_peer(1).reset()
+	_tree.root.multiplayer.multiplayer_peer = null
 	return true
 
 
