@@ -4,10 +4,10 @@ No Linux, execute `python3 tools/validate.py` com a ferramenta fixada no reposit
 
 ## Roteiro Windows com duas máquinas
 
-1. Nas duas máquinas, abra a mesma revisão no Godot indicado em `tools/godot-version` e aguarde a importação. Use F5 ou execute `godot --path .` em cada instância.
-2. Na primeira máquina, hospede a sessão jogável. Na segunda, conecte uma instância ao IPv4 da primeira. Use uma LAN com UDP 8080 acessível no host. Inicie mais duas instâncias para completar quatro jogadores. A tentativa seguinte deve deixar quatro jogadores registrados.
-3. Caminhe até o veículo no centro da arena. Use 1 para condutor, 2–4 para passageiros e F para sair. Deixe um cliente no banco do condutor e os outros jogadores como passageiros ou observadores.
-4. No condutor remoto, dirija com W/S, A/D e Espaço. Confira a posição do veículo nas duas máquinas e a câmera do condutor e dos passageiros. Alterne a perspectiva com V. Entre com um cliente após o início do deslocamento e confira se já vê o veículo na posição atual e os bancos ocupados.
+1. Nas duas máquinas, abra a mesma revisão no Godot indicado em `tools/godot-version` e aguarde a importação. Selecione **Forward+** no editor, registre o renderizador em cada máquina e use F5. Se Forward+ não inicializar, guarde o erro do editor e identifique separadamente qualquer execução em Compatibility.
+2. Na primeira máquina, hospede a sessão jogável. Na segunda, conecte duas instâncias ao IPv4 da primeira. Use uma LAN com UDP 8080 acessível no host. Mantenha três jogadores registrados, contando o host, e reserve a quarta vaga para a entrada tardia.
+3. Caminhem até o veículo no centro da arena. Use 1 para condutor, 2–4 para passageiros e F para sair. Deixe um cliente no banco do condutor e confirme a ocupação nas duas máquinas.
+4. No condutor remoto, dirija com W/S, A/D e Espaço. Confira a posição do veículo nas duas máquinas e a câmera do condutor e dos passageiros. Alterne a perspectiva com V. Depois que o carro sair da posição inicial, conecte a quarta instância e confira se ela já vê a pose atual e os bancos ocupados. Tente conectar uma quinta instância e confirme que ela não entra e que continuam quatro jogadores registrados.
 5. Estacione. Com o veículo parado, solicite troca com o número do banco desejado e confirme no outro jogador com G. Verifique que o novo condutor dirige, que F restaura o controle a pé e que uma saída bloqueada mantém o jogador sentado.
 6. Com o condutor remoto acelerando, encerre sua instância. No host, confira que a tração termina, que a frenagem inicia e que, após o carro parar e a sessão reconhecer a saída, outro jogador consegue assumir e dirigir.
 7. Repita a condução com o emulador de rede da equipe configurado para UDP com 50 ms de atraso em cada sentido e perda de 2%. Registre RTT e perda observados, versões, papel de cada janela, resposta ao freio, correções visuais e preservação da câmera.
