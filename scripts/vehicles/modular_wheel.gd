@@ -1,0 +1,28 @@
+extends StaticBody3D
+
+enum Location { GROUND, HAND, INSTALLED }
+
+@export var piece_id: StringName
+@export var fit: StringName = &"m0_wheel"
+
+var location := Location.GROUND
+var holder_peer := 0
+var _spawn: Transform3D
+
+@onready var wheel_shape: CollisionShape3D = $CollisionShape3D
+
+
+func _ready() -> void:
+	_spawn = global_transform
+
+
+func place(next: Location, pose: Transform3D, holder := 0) -> void:
+	location = next
+	holder_peer = holder
+	global_transform = pose
+	collision_layer = 4 if next == Location.GROUND else 0
+	reset_physics_interpolation()
+
+
+func reset_to_spawn() -> void:
+	place(Location.GROUND, _spawn)

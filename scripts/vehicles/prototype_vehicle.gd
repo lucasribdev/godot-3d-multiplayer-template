@@ -8,6 +8,13 @@ const BRAKE_FORCE := 28.0
 const MAX_STEER := 0.49
 const SHIFT_SPEED := 0.65
 
+# The M0 vehicle is complete by default. The modular yard controls this gate.
+var required_wheel_installed := true:
+	set(value):
+		required_wheel_installed = value
+		if not value:
+			set_drive_command(0.0, 1.0, 0.0)
+
 
 func _ready() -> void:
 	set_drive_command(0.0, 1.0, 0.0)
@@ -16,6 +23,11 @@ func _ready() -> void:
 ## Apply before each physics step. Brake takes precedence and positive steer turns right.
 ## A zero command coasts. An opposing throttle brakes before changing direction.
 func set_drive_command(throttle: float, brake: float, steer: float) -> void:
+	if not required_wheel_installed:
+		engine_force = 0.0
+		self.brake = BRAKE_FORCE
+		steering = 0.0
+		return
 	throttle = clampf(throttle, -1.0, 1.0)
 	var brake_amount := clampf(brake, 0.0, 1.0)
 	var forward_speed := linear_velocity.dot(global_transform.basis.z)

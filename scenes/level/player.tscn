@@ -4772,6 +4772,12 @@ mesh = ExtResource("3_limbs")
 skin = SubResource("Skin_ixatg")
 surface_material_override/0 = SubResource("StandardMaterial3D_xgf8p")
 
+[node name="RightHandAttach" type="BoneAttachment3D" parent="GodotRobot3D/RobotArmature/Skeleton3D"]
+bone_name = "hand.R"
+
+[node name="PartGrip" type="Marker3D" parent="GodotRobot3D/RobotArmature/Skeleton3D/RightHandAttach"]
+position = Vector3(0, 0.08, -0.23)
+
 [node name="LeftHandAttach" type="BoneAttachment3D" parent="GodotRobot3D/RobotArmature/Skeleton3D" unique_id=1883396408]
 transform = Transform3D(-0.009290438, 0.9993846, -0.033818543, -0.9989986, -0.0077957786, 0.044063445, 0.04377265, 0.034194008, 0.9984562, 0.99623203, 1.5005425, 0.025426911)
 bone_name = "hand.L"

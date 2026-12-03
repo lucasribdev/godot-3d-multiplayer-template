@@ -226,6 +226,10 @@ def validate(logs):
             log = logs / "startup.log"
             run_logged([*engine, "--quit-after", "60"], log, timeout=25, env=env)
             engine_errors(log)
+            wheel = logs / "m1-wheel.log"
+            run_logged([*engine, "res://tests/headless/m1_wheel.tscn"], wheel, timeout=25, env=env)
+            engine_errors(wheel)
+            print(wheel.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
             for scenario in ("seats", "dedicated", "playable"):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
