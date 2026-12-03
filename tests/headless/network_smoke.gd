@@ -28,7 +28,7 @@ func _run() -> void:
 
 
 func _server() -> void:
-	network.start_host("SmokeServer", "blue")
+	network.start_host("SmokeServer", "blue", true)
 	if not _check(
 		root.multiplayer.multiplayer_peer != null and root.multiplayer.is_server(), "Could not open the ENet server"
 	):

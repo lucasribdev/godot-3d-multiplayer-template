@@ -15,6 +15,7 @@ const EXIT_SIDE_OFFSET := 1.85
 const OFFER_MSEC := 5000
 const MAX_PENDING_PER_PEER := 4
 const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
+const DriveSync := preload("res://scripts/vehicles/vehicle_drive_sync.gd")
 
 @export var players: Node3D
 @export var vehicle: Vehicle
@@ -35,10 +36,16 @@ var _incoming_offer := 0
 var _notice := ""
 var _notice_until := 0
 var _spawn: Transform3D
+var _exit_reservations: Array[Vector3] = []
+var _recovering := false
+var _overturned_for := 0.0
+
+@onready var _drive: DriveSync = $DriveSync
 
 
 func _ready() -> void:
 	_spawn = vehicle.global_transform
+	_drive.setup(vehicle)
 	Network.player_connected.connect(_sync_joining_peer)
 
 
@@ -88,6 +95,10 @@ func reset_session() -> void:
 	_notice = ""
 	_notice_until = 0
 	_stopped_for = 0.0
+	_recovering = false
+	_overturned_for = 0.0
+	_exit_reservations.clear()
+	_drive.reset_session()
 	vehicle.set_drive_command(0.0, 1.0, 0.0)
 	vehicle.linear_velocity = Vector3.ZERO
 	vehicle.angular_velocity = Vector3.ZERO
@@ -99,15 +110,21 @@ func _physics_process(delta: float) -> void:
 	if not multiplayer.has_multiplayer_peer():
 		return
 	vehicle.freeze = not multiplayer.is_server()
+	var input_allowed: bool = not get_parent().is_camera_input_blocked()
 	if multiplayer.is_server():
+		_exit_reservations.clear()
 		_sample_motion(delta)
 		_recover_missing_avatars()
+		_recover_vehicle_if_needed(delta)
 		if _offer_id != 0 and Time.get_ticks_msec() >= _offer_deadline:
 			_clear_offer()
-		for request in _pending:
-			_handle(request)
+		if not _recovering:
+			for request in _pending:
+				_handle(request)
 		_pending.clear()
-		_drive_from_host()
+		_drive.host_step(delta, input_allowed, _recovering)
+	else:
+		_drive.client_step(delta, input_allowed)
 	_apply_occupants()
 
 
@@ -197,41 +214,128 @@ func _exit(peer_id: int, player: Character, seat: int) -> void:
 		_notify(peer_id, "Os dois lados estão bloqueados.")
 		return
 	_occupants[seat] = EMPTY
-	_walk_epochs[peer_id] = _revision + 1
-	_commit(peer_id, exit_point)
+	_commit({peer_id: exit_point})
 
 
 func _find_exit(player: Character, anchor: Marker3D) -> Vector3:
-	var capsule := player.walking_shape
-	var space := vehicle.get_world_3d().direct_space_state
 	var side := signf(anchor.position.x)
+	var space := vehicle.get_world_3d().direct_space_state
 	for direction in [side, -side]:
 		var marker := vehicle.to_global(Vector3(direction * EXIT_SIDE_OFFSET, 0.0, anchor.position.z))
-		var ground_query := PhysicsRayQueryParameters3D.create(
-			marker + Vector3.UP, marker - Vector3.UP * 1.45, WORLD_COLLISION_MASK
-		)
-		var ground := space.intersect_ray(ground_query)
-		if ground.is_empty() or ground.normal.dot(Vector3.UP) < 0.7:
+		var point := _standing_point(marker)
+		if not point.is_finite():
 			continue
 
-		var point: Vector3 = ground.position + Vector3.UP * 0.07
-		var pose := Transform3D(player.global_basis, point) * capsule.transform
-		var clearance := PhysicsShapeQueryParameters3D.new()
-		clearance.shape = capsule.shape
-		clearance.transform = pose
-		clearance.collision_mask = player.walking_collision_mask
-		clearance.exclude = [player.get_rid()]
-		if not space.intersect_shape(clearance, 1).is_empty():
+		var query := _capsule_query(player, point)
+		if not space.intersect_shape(query, 1).is_empty():
 			continue
-		var path := PhysicsRayQueryParameters3D.create(
-			anchor.global_position + Vector3.UP * 0.8,
-			pose.origin,
-			clearance.collision_mask,
-			[player.get_rid(), vehicle.get_rid()]
-		)
-		path.hit_from_inside = true
-		if space.intersect_ray(path).is_empty():
+		var end := query.transform.origin
+		# Only the in-cabin portion may overlap this chassis.
+		var start := _capsule_pose(player, anchor.global_position).origin
+		if _conflicts_with_exit(player, start, end):
+			continue
+		query.transform.origin = start
+		query.exclude = [player.get_rid(), vehicle.get_rid()]
+		query.motion = end - start
+		if not space.intersect_shape(query, 1).is_empty():
+			continue
+		var fractions := space.cast_motion(query)
+		if fractions.size() == 2 and is_equal_approx(fractions[0], 1.0):
+			_exit_reservations.append(end)
 			return point
+	return Vector3.INF
+
+
+func _standing_point(marker: Vector3) -> Vector3:
+	var ray := PhysicsRayQueryParameters3D.create(marker + Vector3.UP, marker - Vector3.UP * 1.45, WORLD_COLLISION_MASK)
+	var ground := vehicle.get_world_3d().direct_space_state.intersect_ray(ray)
+	if ground.is_empty() or ground.normal.dot(Vector3.UP) < 0.7:
+		return Vector3.INF
+	return ground.position + Vector3.UP * 0.07
+
+
+func _capsule_pose(player: Character, point: Vector3) -> Transform3D:
+	return Transform3D(player.global_basis, point) * player.walking_shape.transform
+
+
+func _capsule_query(player: Character, point: Vector3) -> PhysicsShapeQueryParameters3D:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = player.walking_shape.shape
+	query.transform = _capsule_pose(player, point)
+	query.collision_mask = player.walking_collision_mask
+	query.exclude = [player.get_rid()]
+	return query
+
+
+func _conflicts_with_exit(player: Character, start: Vector3, end: Vector3) -> bool:
+	# All avatars use the same upright walking capsule. Physics may not report
+	# newly reenabled bodies while handling another exit in this same tick.
+	var capsule := player.walking_shape.shape as CapsuleShape3D
+	var a := Vector2(start.x, start.z)
+	var b := Vector2(end.x, end.z)
+	for reserved in _exit_reservations:
+		if reserved.y < minf(start.y, end.y) - capsule.height or reserved.y > maxf(start.y, end.y) + capsule.height:
+			continue
+		var p := Vector2(reserved.x, reserved.z)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < 2.0 * capsule.radius:
+			return true
+	return false
+
+
+func _recover_vehicle_if_needed(delta: float) -> void:
+	var offset := vehicle.global_position - _spawn.origin
+	var outside := (
+		not vehicle.global_transform.is_finite()
+		or absf(offset.x) > 50.0
+		or absf(offset.z) > 50.0
+		or offset.y < -6.0
+		or offset.y > 25.0
+	)
+	if vehicle.global_basis.y.dot(Vector3.UP) < 0.35 and is_parked():
+		_overturned_for += delta
+	else:
+		_overturned_for = 0.0
+	if not _recovering and (outside or _overturned_for >= 2.0):
+		_recovering = true
+		_overturned_for = 0.0
+		_stopped_for = 0.0
+		_pending.clear()
+		_drive.teleport(_spawn)
+
+	if not _recovering:
+		return
+	var exits: Dictionary[int, Vector3] = {}
+	var waiting := false
+	for seat in SEAT_COUNT:
+		var peer_id := occupant(seat)
+		var player := _player(peer_id)
+		if not is_instance_valid(player):
+			continue
+		var point := _safe_recovery_point(player)
+		if point.is_finite():
+			exits[peer_id] = point
+			_occupants[seat] = EMPTY
+		else:
+			waiting = true
+	_recovering = waiting
+	if not exits.is_empty() or not waiting:
+		_commit(exits)
+
+
+func _safe_recovery_point(player: Character) -> Vector3:
+	for index in 16:
+		var angle := TAU * float(index % 8) / 8.0
+		var radius := 5.0 if index < 8 else 8.0
+		var marker := _spawn.origin + Vector3(cos(angle), 0.0, sin(angle)) * radius
+		var point := _standing_point(marker)
+		if not point.is_finite():
+			continue
+		var query := _capsule_query(player, point)
+		var center := query.transform.origin
+		if not _conflicts_with_exit(player, center, center):
+			if vehicle.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+				_exit_reservations.append(center)
+				return point
 	return Vector3.INF
 
 
@@ -285,15 +389,16 @@ func forget_peer(peer_id: int) -> void:
 	_walk_epochs.erase(peer_id)
 
 
-func _commit(exiting_peer: int = EMPTY, exit_point: Vector3 = Vector3.ZERO) -> void:
+func _commit(exits: Dictionary[int, Vector3] = {}) -> void:
 	_revision += 1
 	_clear_offer()
-	if exiting_peer != EMPTY:
-		_apply_exit(exiting_peer, exit_point)
+	_drive.update_driver(occupant(DRIVER))
+	for peer_id in exits:
+		_walk_epochs[peer_id] = _revision
+		_apply_exit(peer_id, exits[peer_id])
 	_apply_occupants()
-	vehicle.set_drive_command(0.0, 1.0, 0.0)
 	if not multiplayer.get_peers().is_empty():
-		_receive_occupancy.rpc(_revision, _occupants, _walk_epochs, exiting_peer, exit_point)
+		_receive_occupancy.rpc(_revision, _occupants, _walk_epochs, exits, _drive.driver_generation)
 
 
 func _clear_offer() -> void:
@@ -319,20 +424,27 @@ func _receive_offer(offer_id: int) -> void:
 
 func _sync_joining_peer(peer_id: int, _info: Dictionary) -> void:
 	if multiplayer.is_server() and peer_id != 1:
-		_receive_occupancy.rpc_id(peer_id, _revision, _occupants, _walk_epochs, EMPTY, Vector3.ZERO)
+		_drive.send_initial_pose(peer_id)
+		var exits: Dictionary[int, Vector3] = {}
+		_receive_occupancy.rpc_id(peer_id, _revision, _occupants, _walk_epochs, exits, _drive.driver_generation)
 
 
 @rpc("authority", "reliable")
 func _receive_occupancy(
-	version: int, occupants: PackedInt32Array, epochs: Dictionary[int, int], exiting_peer: int, exit_point: Vector3
+	version: int,
+	occupants: PackedInt32Array,
+	epochs: Dictionary[int, int],
+	exits: Dictionary[int, Vector3],
+	driver_generation: int
 ) -> void:
 	if version < _revision:
 		return
 	_revision = version
 	_occupants = occupants
 	_walk_epochs = epochs
-	if exiting_peer != EMPTY:
-		_apply_exit(exiting_peer, exit_point)
+	_drive.receive_driver(occupant(DRIVER), driver_generation)
+	for peer_id in exits:
+		_apply_exit(peer_id, exits[peer_id])
 	_apply_occupants()
 
 
@@ -355,20 +467,6 @@ func _apply_occupants() -> void:
 
 func _player(peer_id: int) -> Character:
 	return players.get_node_or_null(str(peer_id)) as Character if peer_id > 0 else null
-
-
-func _drive_from_host() -> void:
-	if occupant(DRIVER) != 1 or get_parent().is_camera_input_blocked():
-		vehicle.set_drive_command(0.0, 1.0, 0.0)
-		return
-	(
-		vehicle
-		. set_drive_command(
-			Input.get_axis("move_backward", "move_forward"),
-			Input.get_action_strength("jump"),
-			Input.get_axis("move_left", "move_right"),
-		)
-	)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -414,10 +512,8 @@ func _process(_delta: float) -> void:
 		message.text = _notice
 	elif seat == ON_FOOT:
 		message.text = "1: condutor    2–4: passageiros"
-	elif seat == DRIVER and multiplayer.is_server():
-		message.text = "W/S: acelerar/ré    A/D: virar    Espaço: frear    F: sair    2–4: propor troca"
 	elif seat == DRIVER:
-		message.text = "Condutor    F: sair    2–4: propor troca"
+		message.text = "W/S: acelerar/ré    A/D: virar    Espaço: frear    F: sair    2–4: propor troca"
 	else:
 		message.text = "Passageiro %d    F: sair    1: propor troca com o condutor" % seat
 	message.show()

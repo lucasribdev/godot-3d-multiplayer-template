@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/player_list_ui.tscn" id="9_player_list"]
 [ext_resource type="PackedScene" path="res://scenes/vehicles/prototype_vehicle.tscn" id="10_vehicle"]
 [ext_resource type="Script" path="res://scripts/vehicles/vehicle_seats.gd" id="11_seats"]
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_drive_sync.gd" id="12_drive_sync"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_main"]
 sky_top_color = Color(0.22, 0.46, 0.72, 1)
@@ -92,6 +93,9 @@ players = NodePath("../PlayersContainer")
 vehicle = NodePath("../Environment/Vehicle")
 anchors = [NodePath("../Environment/Vehicle/SeatDriver"), NodePath("../Environment/Vehicle/SeatFront"), NodePath("../Environment/Vehicle/SeatRearLeft"), NodePath("../Environment/Vehicle/SeatRearRight")]
 message = NodePath("SeatHUD/Message")
+
+[node name="DriveSync" type="Node" parent="VehicleSeats"]
+script = ExtResource("12_drive_sync")
 
 [node name="SeatHUD" type="CanvasLayer" parent="VehicleSeats"]
 

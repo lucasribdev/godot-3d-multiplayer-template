@@ -5,6 +5,7 @@ const MIN_NICKNAME_HEIGHT := 2.0
 const MAX_NICKNAME_HEIGHT := 8.0
 
 @export var player_scene: PackedScene
+@export var auto_start_dedicated_on_headless := true
 
 var chat_visible := false
 var inventory_visible := false
@@ -26,8 +27,12 @@ var _nickname_height_requesters: Dictionary = {}
 func _ready():
 	after_ready()
 
-	if DisplayServer.get_name() == "headless" and not (multiplayer.multiplayer_peer is ENetMultiplayerPeer):
-		Network.start_host("", "")
+	if (
+		auto_start_dedicated_on_headless
+		and DisplayServer.get_name() == "headless"
+		and not (multiplayer.multiplayer_peer is ENetMultiplayerPeer)
+	):
+		Network.start_host("", "", true)
 
 	pause_menu.hide_menu()
 	main_menu.show_menu()
@@ -143,9 +148,6 @@ func _on_join_pressed(nickname: String, skin: String, address: String):
 
 
 func _add_player(id: int, player_info: Dictionary) -> Character:
-	if DisplayServer.get_name() == "headless" and id == 1:
-		return null
-
 	if players_container.has_node(str(id)):
 		return players_container.get_node(str(id)) as Character
 
