@@ -9,13 +9,13 @@ enum Location { GROUND, HAND, INSTALLED }
 
 var location := Location.GROUND
 var holder_peer := 0
-var _spawn: Transform3D
+var spawn_pose: Transform3D
 
 @onready var wheel_shape: CollisionShape3D = $CollisionShape3D
 
 
 func _ready() -> void:
-	_spawn = global_transform
+	spawn_pose = global_transform
 
 
 func place(next: Location, pose: Transform3D, holder := 0) -> void:
@@ -27,4 +27,4 @@ func place(next: Location, pose: Transform3D, holder := 0) -> void:
 
 
 func reset_to_spawn() -> void:
-	place(Location.GROUND, _spawn)
+	place(Location.GROUND, spawn_pose)

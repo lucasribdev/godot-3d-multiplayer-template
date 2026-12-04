@@ -2,16 +2,29 @@ extends Node3D
 
 enum Action { PICK_UP, DROP, INSTALL, REMOVE }
 enum Result {
-	OK, HOST_ONLY, ON_FOOT, MOVING, UNKNOWN_PART, OUT_OF_REACH, WRONG_STATE, HAND_FULL, WRONG_FIT, OCCUPIED, NO_DROP
+	OK,
+	HOST_ONLY,
+	ON_FOOT,
+	MOVING,
+	UNKNOWN_PART,
+	OUT_OF_REACH,
+	WRONG_STATE,
+	HAND_FULL,
+	WRONG_FIT,
+	OCCUPIED,
+	NO_DROP,
+	STALE
 }
 
 const Wheel := preload("res://scripts/vehicles/modular_wheel.gd")
 const REACH := 2.0
 const SLOT_FIT := &"m0_wheel"
 const WORLD_LAYER := 2
+const DROP_OFFSET := 1.25
+const MAX_REQUESTS_PER_PEER := 4
 const MESSAGES := {
 	Result.OK: "Ação concluída.",
-	Result.HOST_ONLY: "Hospede a sessão para testar a montagem.",
+	Result.HOST_ONLY: "Aguardando confirmação do host.",
 	Result.ON_FOOT: "Desembarque para manusear a roda.",
 	Result.MOVING: "Espere o carro parar.",
 	Result.UNKNOWN_PART: "Nenhuma roda disponível.",
@@ -21,6 +34,7 @@ const MESSAGES := {
 	Result.WRONG_FIT: "A peça é incompatível com o encaixe R1.",
 	Result.OCCUPIED: "O encaixe R1 já está ocupado.",
 	Result.NO_DROP: "Não há espaço livre para soltar a roda.",
+	Result.STALE: "A roda mudou de lugar. Tente novamente.",
 }
 
 @export var seats: VehicleSeats
@@ -29,6 +43,11 @@ const MESSAGES := {
 
 var _parts: Dictionary[StringName, Wheel] = {}
 var _pending_keys: Array[Key] = []
+var _pending_actions: Array[Dictionary] = []
+var _version := 0
+var _has_snapshot := false
+var _part_versions: Dictionary[StringName, int] = {}
+var _drop_reservations: Dictionary[Wheel, Vector3] = {}
 var _notice := ""
 var _notice_until := 0
 var _default_grip: float
@@ -46,14 +65,19 @@ func _ready() -> void:
 			_register(child)
 	_refresh_socket()
 	Network.server_disconnected.connect(_reset_parts)
+	Network.player_connected.connect(_send_joining_state)
 
 
-## Both local input and a future server RPC can use this transition.
-## The caller supplies the avatar resolved by the host and calls on a physics tick.
+## The local input and the network request share this host-side transition on a physics tick.
 func apply_action(actor: Character, action: Action, piece_id: StringName) -> Result:
 	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return Result.HOST_ONLY
-	if not is_instance_valid(actor) or actor.get_parent() != seats.players or actor.is_in_vehicle:
+	if (
+		not is_instance_valid(actor)
+		or actor.is_queued_for_deletion()
+		or actor.get_parent() != seats.players
+		or actor.is_in_vehicle
+	):
 		return Result.ON_FOOT
 	if not seats.is_parked():
 		return Result.MOVING
@@ -70,6 +94,7 @@ func _transition(actor: Character, action: Action, piece: Wheel) -> Result:
 		return result
 	match action:
 		Action.PICK_UP, Action.REMOVE:
+			_drop_reservations.erase(piece)
 			piece.place(Wheel.Location.HAND, _grip_pose(actor), peer)
 		Action.INSTALL:
 			piece.place(Wheel.Location.INSTALLED, socket.global_transform)
@@ -77,8 +102,8 @@ func _transition(actor: Character, action: Action, piece: Wheel) -> Result:
 			var pose := _drop_pose(actor, piece)
 			if not pose.origin.is_finite():
 				return Result.NO_DROP
-			piece.place(Wheel.Location.GROUND, pose)
-	_refresh_socket()
+			_place_on_ground(piece, pose)
+	_publish_change(piece)
 	return Result.OK
 
 
@@ -126,18 +151,19 @@ func _register(piece: Wheel) -> bool:
 		piece.queue_free()
 		return false
 	_parts[piece.piece_id] = piece
+	_part_versions[piece.piece_id] = 0
 	return true
 
 
 func _held(peer: int) -> Wheel:
-	for piece in _parts.values():
+	for piece: Wheel in _parts.values():
 		if piece.location == Wheel.Location.HAND and piece.holder_peer == peer:
 			return piece
 	return null
 
 
 func _installed() -> Wheel:
-	for piece in _parts.values():
+	for piece: Wheel in _parts.values():
 		if piece.location == Wheel.Location.INSTALLED:
 			return piece
 	return null
@@ -153,25 +179,82 @@ func _grip_pose(actor: Character) -> Transform3D:
 
 
 func _drop_pose(actor: Character, piece: Wheel) -> Transform3D:
-	var space := actor.get_world_3d().direct_space_state
 	var facing := actor._body.global_basis.orthonormalized()
-	var tire_shape := piece.wheel_shape.shape as CylinderShape3D
 	for direction: Vector3 in [-facing.z, facing.x, -facing.x, facing.z]:
-		var marker := actor.global_position + direction * 1.25
-		var ray := PhysicsRayQueryParameters3D.create(marker + Vector3.UP, marker - Vector3.UP * 1.25, WORLD_LAYER)
-		var floor_hit := space.intersect_ray(ray)
-		if floor_hit.is_empty() or floor_hit.normal.dot(Vector3.UP) < 0.7:
-			continue
-		var point: Vector3 = floor_hit.position + Vector3.UP * (tire_shape.radius + 0.04)
-		var pose := Transform3D(facing, point)
-		var clearance := PhysicsShapeQueryParameters3D.new()
-		clearance.shape = tire_shape
-		clearance.transform = pose * piece.wheel_shape.transform
-		clearance.collision_mask = actor.walking_collision_mask
-		clearance.exclude = [piece.get_rid()]
-		if space.intersect_shape(clearance, 1).is_empty():
+		var target := actor.global_position + direction * DROP_OFFSET
+		var pose := _ground_pose(piece, target, facing, actor.walking_collision_mask)
+		if pose.origin.is_finite():
 			return pose
 	return Transform3D(Basis.IDENTITY, Vector3.INF)
+
+
+func _ground_pose(piece: Wheel, target: Vector3, orientation: Basis, mask := 7) -> Transform3D:
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(target + Vector3.UP, target - Vector3.UP * 1.25, WORLD_LAYER)
+	var floor_hit := space.intersect_ray(ray)
+	var invalid := Transform3D(Basis.IDENTITY, Vector3.INF)
+	if floor_hit.is_empty() or floor_hit.normal.dot(Vector3.UP) < 0.7:
+		return invalid
+	var tire := piece.wheel_shape.shape as CylinderShape3D
+	var point: Vector3 = floor_hit.position + Vector3.UP * (tire.radius + 0.04)
+	if _reserved(piece, point):
+		return invalid
+	var pose := Transform3D(orientation, point)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = tire
+	query.transform = pose * piece.wheel_shape.transform
+	query.collision_mask = mask
+	query.exclude = [piece.get_rid()]
+	return pose if space.intersect_shape(query, 1).is_empty() else invalid
+
+
+func _reserved(piece: Wheel, point: Vector3) -> bool:
+	# Physics may still see the old layers/poses of pieces placed this tick.
+	# Bound each upright wheel's footprint by a circle so the check is yaw independent.
+	var tire := piece.wheel_shape.shape as CylinderShape3D
+	var radius := Vector2(tire.radius, tire.height * 0.5).length()
+	for other in _drop_reservations:
+		if other == piece:
+			continue
+		var shape := other.wheel_shape.shape as CylinderShape3D
+		var offset := point - _drop_reservations[other]
+		var gap := radius + Vector2(shape.radius, shape.height * 0.5).length()
+		if absf(offset.y) < tire.radius + shape.radius and Vector2(offset.x, offset.z).length() < gap:
+			return true
+	return false
+
+
+func _place_on_ground(piece: Wheel, pose: Transform3D) -> void:
+	_drop_reservations[piece] = pose.origin
+	piece.place(Wheel.Location.GROUND, pose)
+
+
+func _recover_holders() -> void:
+	for piece: Wheel in _parts.values():
+		if piece.location != Wheel.Location.HAND:
+			continue
+		var holder := _actor(piece.holder_peer)
+		if is_instance_valid(holder) and not holder.is_queued_for_deletion():
+			continue
+		var pose := _safe_spawn(piece)
+		if pose.origin.is_finite():
+			_place_on_ground(piece, pose)
+			_publish_change(piece)
+
+
+func _safe_spawn(piece: Wheel) -> Transform3D:
+	var spawn := piece.spawn_pose
+	var pose := _ground_pose(piece, spawn.origin, spawn.basis)
+	if pose.origin.is_finite():
+		return pose
+	for ring in range(1, 5):
+		for index in 8:
+			var angle := TAU * index / 8.0
+			var offset := Vector3(cos(angle), 0.0, sin(angle)) * ring * DROP_OFFSET
+			pose = _ground_pose(piece, spawn.origin + offset, spawn.basis)
+			if pose.origin.is_finite():
+				return pose
+	return pose
 
 
 func _refresh_socket() -> void:
@@ -182,9 +265,15 @@ func _refresh_socket() -> void:
 
 
 func _reset_parts() -> void:
-	for piece in _parts.values():
+	for piece: Wheel in _parts.values():
 		piece.reset_to_spawn()
 	_pending_keys.clear()
+	_pending_actions.clear()
+	_drop_reservations.clear()
+	_version = 0
+	_has_snapshot = false
+	for id in _parts:
+		_part_versions[id] = 0
 	_notice = ""
 	_notice_until = 0
 	_refresh_socket()
@@ -208,12 +297,22 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if not multiplayer.has_multiplayer_peer():
+		return
+	if multiplayer.is_server():
+		_drop_reservations.clear()
+		_recover_holders()
 	if not _pending_keys.is_empty():
 		var actor := _actor(multiplayer.get_unique_id())
 		if actor != null and not get_parent().is_camera_input_blocked():
 			for key in _pending_keys:
 				_perform_key(actor, key)
 		_pending_keys.clear()
+
+	if multiplayer.is_server():
+		for request in _pending_actions:
+			_handle_request(request)
+		_pending_actions.clear()
 
 
 func _perform_key(actor: Character, key: Key) -> void:
@@ -234,15 +333,113 @@ func _perform_key(actor: Character, key: Key) -> void:
 		part = _nearest_ground(actor.global_position)
 		action = Action.PICK_UP
 	var piece_id := part.piece_id if part != null else &""
-	var result := apply_action(actor, action, piece_id)
+	if part == null:
+		_receive_result(Result.UNKNOWN_PART)
+		return
+	_submit_action(action, piece_id)
+
+
+func _submit_action(action: Action, id: StringName) -> void:
+	var expected: int = _part_versions.get(id, 0)
+	if multiplayer.is_server():
+		_enqueue(multiplayer.get_unique_id(), action, id, expected)
+	elif _has_snapshot:
+		_request_action.rpc_id(1, action, id, expected)
+	else:
+		_receive_result(Result.HOST_ONLY)
+
+
+@rpc("any_peer", "reliable")
+func _request_action(action: int, id: StringName, expected: int) -> void:
+	if multiplayer.is_server():
+		_enqueue(multiplayer.get_remote_sender_id(), action, id, expected)
+
+
+func _enqueue(peer: int, action: int, id: StringName, expected: int) -> void:
+	if peer <= 0 or not _parts.has(id) or action < Action.PICK_UP or action > Action.REMOVE or expected < 0:
+		return
+	var count := 0
+	for request in _pending_actions:
+		if request.peer == peer:
+			count += 1
+	if count < MAX_REQUESTS_PER_PEER:
+		_pending_actions.append({"peer": peer, "action": action, "id": id, "expected": expected})
+
+
+func _handle_request(request: Dictionary) -> void:
+	var peer: int = request.peer
+	var actor := _actor(peer)
+	if not is_instance_valid(actor) or actor.get_multiplayer_authority() != peer:
+		return
+	var result := Result.STALE
+	if request.expected == _part_versions[request.id]:
+		result = apply_action(actor, request.action, request.id)
+	if peer == 1:
+		_receive_result(result)
+	elif peer in multiplayer.get_peers():
+		_receive_result.rpc_id(peer, result)
+
+
+@rpc("authority", "reliable")
+func _receive_result(result: int) -> void:
 	_notice = MESSAGES[result]
 	_notice_until = Time.get_ticks_msec() + 1800
+
+
+func _publish_change(piece: Wheel) -> void:
+	_version += 1
+	_part_versions[piece.piece_id] = _version
+	_refresh_socket()
+	if not multiplayer.get_peers().is_empty():
+		_receive_snapshot.rpc(_version, _snapshot())
+
+
+func _snapshot() -> Array[Dictionary]:
+	var records: Array[Dictionary] = []
+	for piece: Wheel in _parts.values():
+		var ground_pose: Transform3D = (
+			piece.global_transform if piece.location == Wheel.Location.GROUND else Transform3D.IDENTITY
+		)
+		(
+			records
+			. append(
+				{
+					"id": piece.piece_id,
+					"location": piece.location,
+					"holder": piece.holder_peer,
+					"pose": ground_pose,
+					"version": _part_versions[piece.piece_id],
+				}
+			)
+		)
+	return records
+
+
+func _send_joining_state(peer: int, _info: Dictionary) -> void:
+	if multiplayer.is_server() and peer != 1:
+		_receive_snapshot.rpc_id(peer, _version, _snapshot())
+
+
+@rpc("authority", "reliable")
+func _receive_snapshot(version: int, records: Array[Dictionary]) -> void:
+	if _has_snapshot and version <= _version:
+		return
+	_version = version
+	_has_snapshot = true
+	for record in records:
+		var piece: Wheel = _parts.get(record.id)
+		if not is_instance_valid(piece):
+			continue
+		var pose: Transform3D = record.pose if record.location == Wheel.Location.GROUND else piece.global_transform
+		piece.place(record.location, pose, record.holder)
+		_part_versions[piece.piece_id] = record.version
+	_refresh_socket()
 
 
 func _nearest_ground(point: Vector3) -> Wheel:
 	var nearest: Wheel
 	var distance := INF
-	for piece in _parts.values():
+	for piece: Wheel in _parts.values():
 		if piece.location == Wheel.Location.GROUND:
 			var candidate := point.distance_squared_to(piece.global_position)
 			if candidate < distance:
@@ -255,13 +452,20 @@ func _process(_delta: float) -> void:
 	if not multiplayer.has_multiplayer_peer():
 		_hud.hide()
 		return
-	for piece in _parts.values():
-		if piece.location == Wheel.Location.HAND:
-			var holder := _actor(piece.holder_peer)
-			if is_instance_valid(holder) and not holder.is_queued_for_deletion():
-				piece.global_transform = _grip_pose(holder)
-			elif multiplayer.is_server():
-				piece.reset_to_spawn()
+	if not multiplayer.is_server() and not _has_snapshot:
+		for piece: Wheel in _parts.values():
+			piece.hide()
+			piece.collision_layer = 0
+		_hud.hide()
+		return
+	for piece: Wheel in _parts.values():
+		var holder := _actor(piece.holder_peer) if piece.location == Wheel.Location.HAND else null
+		var waiting: bool = (
+			piece.location == Wheel.Location.HAND and (not is_instance_valid(holder) or holder.is_queued_for_deletion())
+		)
+		piece.visible = not waiting
+		if not waiting and holder != null:
+			piece.global_transform = _grip_pose(holder)
 		elif piece.location == Wheel.Location.INSTALLED:
 			piece.global_transform = socket.global_transform
 
