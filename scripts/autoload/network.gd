@@ -14,6 +14,8 @@ const MAX_PLAYERS: int = 4
 const MAX_NICK_LENGTH := 24
 const MAX_ADDRESS_LENGTH := 253
 const JOIN_TIMEOUT_SECONDS := 15.0
+const HOSTNAME_LABEL := "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+const HOSTNAME_PATTERN := "^" + HOSTNAME_LABEL + "(?:\\." + HOSTNAME_LABEL + ")*\\.?$"
 
 var players = {}
 var player_info = {"nick": "host", "skin": Character.SkinColor.BLUE}
@@ -21,6 +23,7 @@ var _session_active := false
 var _join_stage := JoinStage.IDLE
 var _join_timer := Timer.new()
 var _host_packet_timer := Timer.new()
+var _hostname_pattern := RegEx.create_from_string(HOSTNAME_PATTERN)
 
 
 func _ready() -> void:
@@ -80,6 +83,9 @@ func join_game(nickname: String, skin_color_str: String, address := SERVER_ADDRE
 	_join_stage = JoinStage.CONNECTING
 	_join_timer.start()
 	print("Multiplayer: connecting over UDP port %d." % port)
+	if OS.is_debug_build():
+		var remote := peer.get_peer(1)
+		print("Multiplayer: Join endpoint %s, UDP %d." % [remote.get_remote_address(), remote.get_remote_port()])
 	join_progress.emit("Connecting to host…")
 
 
@@ -159,12 +165,20 @@ func _report_first_host_packet() -> void:
 	if peer == null or peer.host == null:
 		_host_packet_timer.stop()
 		return
-	if peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS) > 0:
-		print("Multiplayer: host received UDP traffic on the game socket.")
+	var received := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
+	if received > 0:
+		var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_PACKETS)
+		print("Multiplayer: host received UDP traffic on the game socket (received=%d, sent=%d)." % [received, sent])
 		_host_packet_timer.stop()
 
 
 func _on_join_timeout() -> void:
+	if OS.is_debug_build() and _join_stage != JoinStage.IDLE:
+		var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if peer != null and peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+			var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_PACKETS)
+			var received := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
+			print("Multiplayer: Join UDP totals at timeout (sent=%d, received=%d)." % [sent, received])
 	if _join_stage == JoinStage.CONNECTING:
 		_fail_join("The host did not respond in time.")
 	elif _join_stage == JoinStage.REGISTERING:
@@ -242,6 +256,28 @@ func sanitize_nickname(nickname: String, fallback: String) -> String:
 	if clean.is_empty():
 		clean = "Player"
 	return clean
+
+
+## Parses the menu's IPv4 or hostname, optionally followed by a decimal UDP port.
+func parse_join_endpoint(input: String) -> Dictionary:
+	var parts := input.strip_edges().split(":", true, 2)
+	if parts.size() > 2 or parts[0].is_empty():
+		return {}
+	var address := sanitize_address(parts[0])
+	if address != parts[0] or address.is_empty():
+		return {}
+	if not address.is_valid_ip_address():
+		if address.replace(".", "").is_valid_int() or _hostname_pattern.search(address) == null:
+			return {}
+	var port := SERVER_PORT
+	if parts.size() == 2:
+		var port_text := parts[1]
+		if port_text.length() > 5 or not port_text.is_valid_int() or port_text.begins_with("+"):
+			return {}
+		port = port_text.to_int()
+		if port < 1 or port > 65535:
+			return {}
+	return {"address": address, "port": port}
 
 
 func sanitize_address(address: String) -> String:

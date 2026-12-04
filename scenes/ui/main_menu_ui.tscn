@@ -137,7 +137,7 @@ text = "IP Address : "
 [node name="AddressInput" type="LineEdit" parent="MainContainer/MainMenu/Option3" unique_id=2119648065]
 layout_mode = 2
 theme_override_font_sizes/font_size = 35
-placeholder_text = "Host IPv4 or hostname"
+placeholder_text = "Host IPv4 or hostname[:port]"
 alignment = 1
 expand_to_text_length = true
 
