@@ -253,7 +253,7 @@ func _recover_holders() -> void:
 			_publish_change(piece)
 
 
-func _safe_spawn(piece: Wheel) -> Transform3D:
+func _safe_spawn(piece: Carryable) -> Transform3D:
 	var spawn := piece.spawn_pose
 	var pose := _ground_pose(piece, spawn.origin, spawn.basis)
 	if pose.origin.is_finite():
@@ -373,12 +373,16 @@ func _request_action(action: int, id: StringName, expected: int) -> void:
 func _enqueue(peer: int, action: int, id: StringName, expected: int) -> void:
 	if peer <= 0 or not _parts.has(id) or action < Action.PICK_UP or action > Action.REMOVE or expected < 0:
 		return
+	_queue_request({"peer": peer, "action": action, "id": id, "expected": expected})
+
+
+func _queue_request(request: Dictionary) -> void:
 	var count := 0
-	for request in _pending_actions:
-		if request.peer == peer:
+	for pending in _pending_actions:
+		if pending.peer == request.peer:
 			count += 1
 	if count < MAX_REQUESTS_PER_PEER:
-		_pending_actions.append({"peer": peer, "action": action, "id": id, "expected": expected})
+		_pending_actions.append(request)
 
 
 func _handle_request(request: Dictionary) -> void:

@@ -35,6 +35,11 @@ func accept_fuel(offered_liters: float) -> float:
 	return minf(_level_liters - previous, accepted)
 
 
+func apply_replica_level(liters: float) -> void:
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		_level_liters = clampf(liters, 0.0, capacity_liters)
+
+
 ## Called once by the simulating vehicle with the load remaining after the drive gates.
 func consume_propulsion(delta: float, load_fraction: float) -> void:
 	if not is_finite(full_load_liters_per_second) or full_load_liters_per_second <= 0.0:
