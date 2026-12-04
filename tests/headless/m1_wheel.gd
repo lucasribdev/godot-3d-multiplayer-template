@@ -36,7 +36,7 @@ func _run() -> void:
 		return
 	if not _check_start() or not await _cycle_to_install():
 		return
-	if not await _incompatible_and_occupied():
+	if not await _check_rejected_ids() or not await _incompatible_and_occupied():
 		return
 	if not await _drive_and_remove():
 		return
@@ -92,6 +92,9 @@ func _cycle_to_install() -> bool:
 	):
 		return false
 	await _proof("hand")
+	if not await _perspective(true):
+		return false
+	await _proof("hand in first person before install")
 	return await _install_when_stopped()
 
 
@@ -125,6 +128,8 @@ func _installed_by_key() -> bool:
 		"installed wheel did not follow its socket or repeated install changed ownership",
 	):
 		return false
+	if not await _perspective(false):
+		return false
 	await _proof("installed")
 	return true
 
@@ -132,7 +137,7 @@ func _installed_by_key() -> bool:
 func _incompatible_and_occupied() -> bool:
 	var spare := _fixture(&"spare", Yard.SLOT_FIT)
 	var wrong := _fixture(&"wrong_fit", &"other_axle")
-	if not _check(_yard._register(spare) and _yard._register(wrong) and not _yard._register(_wheel), "ID registry"):
+	if not _check(_yard._register(spare) and _yard._register(wrong) and _yard._register(_wheel), "ID registry"):
 		return false
 	if not _expect_action(Yard.Action.PICK_UP, spare, Yard.Result.OK):
 		return false
@@ -142,8 +147,98 @@ func _incompatible_and_occupied() -> bool:
 		return false
 	if not _expect_action(Yard.Action.REMOVE, _wheel, Yard.Result.HAND_FULL):
 		return false
+	return await _finish_denials(spare, wrong)
+
+
+func _check_rejected_ids() -> bool:
+	var kept := _fixture(&"collision_fixture", Yard.SLOT_FIT)
+	var duplicate := _fixture(kept.piece_id, Yard.SLOT_FIT)
+	var no_id := _fixture(&"", Yard.SLOT_FIT)
+	duplicate.global_position += Vector3.BACK * 2.0
+	var ray := PhysicsRayQueryParameters3D.create(duplicate.global_position + Vector3.UP, duplicate.global_position, 4)
+	await _ticks(2)
+	var space := duplicate.get_world_3d().direct_space_state
+	if not _check(space.intersect_ray(ray).get("collider") == duplicate, "second node was not physically present"):
+		return false
+	if not _check(
+		(
+			_yard._register(kept)
+			and not _yard._register(duplicate)
+			and not _yard._register(no_id)
+			and not duplicate.visible
+			and duplicate.collision_layer == 0
+			and not no_id.visible
+			and no_id.collision_layer == 0
+			and kept.visible
+			and kept.collision_layer == 4
+		),
+		"invalid ID did not hide and disable only the refused physical nodes",
+	):
+		return false
+	await _tree.process_frame
+	await _ticks(2)
+	if not _check(
+		(
+			not is_instance_valid(duplicate)
+			and not is_instance_valid(no_id)
+			and space.intersect_ray(ray).is_empty()
+			and _yard._parts[kept.piece_id] == kept
+		),
+		"invalid nodes remained in the rack/physics or replaced the registered one",
+	):
+		return false
+	_discard_fixture(kept)
+	print("PASS second physical wheel with duplicate ID and separate empty ID removed")
+	return true
+
+
+func _finish_denials(spare: Wheel, wrong: Wheel) -> bool:
+	if not await _blocked_drop(spare):
+		return false
 	_discard_fixture(spare)
 	return _reject_wrong_fit(wrong)
+
+
+func _blocked_drop(spare: Wheel) -> bool:
+	var blockers: Array[StaticBody3D] = []
+	var facing := _player._body.global_basis.orthonormalized()
+	for direction: Vector3 in [-facing.z, facing.x, -facing.x, facing.z]:
+		var body := StaticBody3D.new()
+		body.collision_layer = 4
+		body.collision_mask = 0
+		var collision := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.45, 0.8, 0.45)
+		collision.shape = box
+		body.add_child(collision)
+		_level.add_child(body)
+		body.global_position = _player.global_position + direction * 1.25 + Vector3.UP * 0.38
+		blockers.append(body)
+	await _ticks(3)
+	_yard._notice = ""
+	_press(KEY_X)
+	var message := Yard.MESSAGES[Yard.Result.NO_DROP] as String
+	var refused := await _wait(func(): return _yard._notice == message, "four blocked candidates")
+	for body in blockers:
+		body.queue_free()
+	if not refused:
+		return false
+	await _tree.process_frame
+	var preserved := (
+		spare.piece_id == &"spare"
+		and _yard._parts[&"spare"] == spare
+		and spare.holder_peer == 1
+		and spare.location == Wheel.Location.HAND
+		and spare.collision_layer == 0
+		and spare.global_position.distance_to(_player.part_grip.global_position) < 0.10
+		and _yard._installed() == _wheel
+		and _wheel.location == Wheel.Location.INSTALLED
+		and _yard.seats.vehicle.required_wheel_installed
+		and is_equal_approx(_yard.socket.wheel_friction_slip, _wheel.tire_grip)
+	)
+	if preserved:
+		print("PASS blocked drop on four sides preserved ID, carrier, hand pose and installed wheel")
+	return _check(preserved, "refused drop changed wheel state or R1")
 
 
 func _reject_wrong_fit(wrong: Wheel) -> bool:
@@ -154,7 +249,7 @@ func _reject_wrong_fit(wrong: Wheel) -> bool:
 	if not _check(_yard._installed() == _wheel and _yard._held(1) == wrong, "rejected fit changed the slot"):
 		return false
 	_discard_fixture(wrong)
-	print("PASS occupied slot, incompatible fit, full hand and duplicate ID")
+	print("PASS occupied slot, incompatible fit and full hand")
 	return true
 
 
@@ -199,6 +294,9 @@ func _remove_on_foot() -> bool:
 	):
 		return false
 	await _proof("removed")
+	if not await _perspective(true):
+		return false
+	await _proof("hand in first person after removal")
 	return true
 
 
@@ -219,6 +317,8 @@ func _drop_and_reset() -> bool:
 		),
 		"drop failed to put the original solid wheel on the ground",
 	):
+		return false
+	if not await _perspective(false):
 		return false
 	await _proof("dropped")
 	_tree.root.get_node("Network").leave_game()
@@ -262,7 +362,20 @@ func _near_socket() -> void:
 func _proof(state: String) -> void:
 	print("PASS wheel ", state)
 	if _slow:
+		var camera_arm := _player._spring_arm_offset
+		var initial_pitch := camera_arm._pitch
+		if camera_arm.is_first_person:
+			camera_arm._pitch = -0.44
 		await _tree.create_timer(6.0).timeout
+		camera_arm._pitch = initial_pitch
+
+
+func _perspective(first_person: bool) -> bool:
+	_press(KEY_V)
+	return await _wait(
+		func(): return _player._spring_arm_offset.is_first_person == first_person,
+		"camera toggle with V",
+	)
 
 
 func _press(code: Key) -> void:

@@ -4,6 +4,8 @@ enum Location { GROUND, HAND, INSTALLED }
 
 @export var piece_id: StringName
 @export var fit: StringName = &"m0_wheel"
+@export var variant_name := "Aderente"
+@export_range(0.1, 10.5) var tire_grip := 3.0
 
 var location := Location.GROUND
 var holder_peer := 0
