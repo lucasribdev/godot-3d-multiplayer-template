@@ -11,6 +11,9 @@
 
 [ext_resource type="PackedScene" path="res://scenes/level/road_trip_player.tscn" id="8_driver"]
 
+[ext_resource type="PackedScene" path="res://scenes/level/roadtrip_navigation_landmarks.tscn" id="9_landmarks"]
+[ext_resource type="PackedScene" path="res://scenes/level/roadtrip_navigation_ui.tscn" id="10_navigation"]
+
 [node name="Level" node_paths=PackedStringArray("spawn_center") instance=ExtResource("1_yard")]
 player_scene = ExtResource("8_driver")
 alternate_scene = "res://scenes/level/level.tscn"
@@ -26,6 +29,8 @@ process_mode = 4
 visible = false
 
 [node name="RoadTrip" parent="Environment" instance=ExtResource("2_road")]
+
+[node name="Landmarks" parent="Environment/RoadTrip" instance=ExtResource("9_landmarks")]
 
 [node name="Vehicle" parent="Environment"]
 position = Vector3(0, 0.56, 0)
@@ -113,6 +118,8 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 22
 horizontal_alignment = 1
+
+[node name="Navigation" parent="." instance=ExtResource("10_navigation")]
 
 [editable path="Environment/Vehicle"]
 [editable path="WheelYard/Parts/LooseWheel"]

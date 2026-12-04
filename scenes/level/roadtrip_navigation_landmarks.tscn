@@ -1,0 +1,222 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Grass"]
+albedo_color = Color(0.29, 0.37, 0.23, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Concrete"]
+albedo_color = Color(0.48, 0.47, 0.39, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="TankBlue"]
+albedo_color = Color(0.14, 0.37, 0.55, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="TankLid"]
+albedo_color = Color(0.1, 0.24, 0.38, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="OchreDirt"]
+albedo_color = Color(0.38, 0.28, 0.18, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(0.32, 0.19, 0.106, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="RadioFace"]
+albedo_color = Color(0.079, 0.061, 0.047, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Cream"]
+albedo_color = Color(0.69, 0.54, 0.29, 1)
+roughness = 0.86
+
+[sub_resource type="CylinderMesh" id="Hill"]
+material = SubResource("Grass")
+top_radius = 3.15
+bottom_radius = 5.2
+height = 1.68
+radial_segments = 9
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Tank"]
+material = SubResource("TankBlue")
+top_radius = 2.12
+bottom_radius = 1.82
+height = 1.82
+radial_segments = 10
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Lid"]
+material = SubResource("TankLid")
+top_radius = 0.36
+bottom_radius = 2.23
+height = 0.31
+radial_segments = 10
+rings = 0
+
+[sub_resource type="CylinderMesh" id="TankPlatform"]
+material = SubResource("Concrete")
+top_radius = 1.94
+bottom_radius = 1.94
+height = 0.25
+radial_segments = 10
+rings = 0
+
+[sub_resource type="BoxMesh" id="Leg"]
+material = SubResource("Concrete")
+size = Vector3(0.23, 4.42, 0.23)
+
+[sub_resource type="BoxMesh" id="Brace"]
+material = SubResource("Concrete")
+size = Vector3(0.13, 3.82, 0.13)
+
+[sub_resource type="BoxMesh" id="Footpath"]
+material = SubResource("OchreDirt")
+size = Vector3(5.8, 0.018, 0.65)
+
+[sub_resource type="BoxMesh" id="ReceiverCase"]
+material = SubResource("Wood")
+size = Vector3(0.56, 0.29, 0.25)
+
+[sub_resource type="BoxMesh" id="ReceiverFace"]
+material = SubResource("RadioFace")
+size = Vector3(0.48, 0.215, 0.028)
+
+[sub_resource type="BoxMesh" id="DialFrame"]
+material = SubResource("Cream")
+size = Vector3(0.137, 0.05, 0.035)
+
+[sub_resource type="CylinderMesh" id="Knob"]
+material = SubResource("Cream")
+top_radius = 0.028
+bottom_radius = 0.032
+height = 0.034
+radial_segments = 10
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Antenna"]
+material = SubResource("Concrete")
+top_radius = 0.009
+bottom_radius = 0.012
+height = 0.39
+radial_segments = 8
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="RidgeColor"]
+albedo_color = Color(0.24, 0.34, 0.25, 1)
+roughness = 1.0
+
+[sub_resource type="SphereMesh" id="DistantRidge"]
+material = SubResource("RidgeColor")
+radius = 1.0
+height = 2.0
+radial_segments = 9
+rings = 4
+
+[node name="NavigationLandmarks" type="Node3D"]
+
+[node name="WaterTower" type="Node3D" parent="."]
+position = Vector3(3, 0, 112)
+scale = Vector3(1.24, 1.24, 1.24)
+
+[node name="Hill" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 0.84, 0)
+mesh = SubResource("Hill")
+
+[node name="Platform" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 5.98, 0)
+mesh = SubResource("TankPlatform")
+
+[node name="Tank" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 6.95, 0)
+mesh = SubResource("Tank")
+
+[node name="Lid" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 8.02, 0)
+mesh = SubResource("Lid")
+
+[node name="Leg00" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(-1.26, 3.81, -1.22)
+mesh = SubResource("Leg")
+
+[node name="Leg01" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(-1.26, 3.81, 1.22)
+mesh = SubResource("Leg")
+
+[node name="Leg10" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(1.26, 3.81, -1.22)
+mesh = SubResource("Leg")
+
+[node name="Leg11" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(1.26, 3.81, 1.22)
+mesh = SubResource("Leg")
+
+[node name="CrossBrace0" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 3.78, -1.22)
+rotation_degrees = Vector3(0, 0, 41)
+mesh = SubResource("Brace")
+
+[node name="CrossBrace1" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 3.78, 1.22)
+rotation_degrees = Vector3(0, 0, -41)
+mesh = SubResource("Brace")
+
+[node name="SideBrace0" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(-1.26, 3.78, 0)
+rotation_degrees = Vector3(41, 0, 0)
+mesh = SubResource("Brace")
+
+[node name="SideBrace1" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(1.26, 3.78, 0)
+rotation_degrees = Vector3(-41, 0, 0)
+mesh = SubResource("Brace")
+
+[node name="Footpath" type="MeshInstance3D" parent="."]
+position = Vector3(-2.4, 0.083, 111.4)
+rotation_degrees = Vector3(0, 12, 0)
+mesh = SubResource("Footpath")
+
+[node name="GarageRadio" type="Node3D" parent="."]
+position = Vector3(-7.05, 1.1, -6.55)
+
+[node name="WoodCase" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("ReceiverCase")
+
+[node name="Front" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(0, 0.012, 0.131)
+mesh = SubResource("ReceiverFace")
+
+[node name="Dial" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(0.142, 0.051, 0.151)
+mesh = SubResource("DialFrame")
+
+[node name="Controls" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(0.13, -0.038, 0.155)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Knob")
+
+[node name="Antenna" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(-0.18, 0.31, -0.055)
+rotation_degrees = Vector3(0, 0, 26)
+mesh = SubResource("Antenna")
+
+[node name="DistantRidgeWest" type="MeshInstance3D" parent="."]
+position = Vector3(-42, 0, 197)
+rotation_degrees = Vector3(0, 12, 0)
+scale = Vector3(40, 17, 18)
+mesh = SubResource("DistantRidge")
+
+[node name="DistantRidgeCenter" type="MeshInstance3D" parent="."]
+position = Vector3(1, 0, 210)
+rotation_degrees = Vector3(0, -12, 0)
+scale = Vector3(35, 12, 24)
+mesh = SubResource("DistantRidge")
+
+[node name="DistantRidgeEast" type="MeshInstance3D" parent="."]
+position = Vector3(44, 0, 198)
+rotation_degrees = Vector3(0, -24, 0)
+scale = Vector3(42, 20, 20)
+mesh = SubResource("DistantRidge")

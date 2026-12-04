@@ -47,6 +47,9 @@ const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 @export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m/s") var jump_velocity := 7.5
 @export var allow_double_jump := true
 
+@export_category("Vehicle")
+@export var use_cabin_view := false
+
 @export_category("Nickname")
 @export_range(0.0, 1.0, 0.01) var nickname_clearance: float = 0.2
 
@@ -199,6 +202,8 @@ func sit_in_vehicle(anchor: Marker3D, vehicle_rid: RID) -> void:
 		_last_requested_animation = &""
 		_body.play_animation_state(&"Idle")
 	_vehicle_seat = anchor
+	if use_cabin_view and is_multiplayer_authority():
+		_spring_arm_offset.set_vehicle_view(anchor)
 	velocity = Vector3.ZERO
 	_follow_vehicle_seat()
 
@@ -210,6 +215,8 @@ func leave_vehicle_at(point: Vector3, epoch: int) -> void:
 	velocity = Vector3.ZERO
 	if is_in_vehicle:
 		_vehicle_seat = null
+		if use_cabin_view and is_multiplayer_authority():
+			_spring_arm_offset.set_vehicle_view(null)
 		_camera_arm.remove_excluded_object(_vehicle_camera_exclusion)
 		_vehicle_camera_exclusion = RID()
 		collision_layer = _on_foot_collision.x

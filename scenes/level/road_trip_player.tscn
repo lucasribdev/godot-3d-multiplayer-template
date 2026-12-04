@@ -7,3 +7,4 @@ walk_speed = 3.0
 sprint_speed = 4.75
 jump_velocity = 3.4
 allow_double_jump = false
+use_cabin_view = true
