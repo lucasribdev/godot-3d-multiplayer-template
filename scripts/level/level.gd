@@ -133,10 +133,11 @@ func _on_host_pressed(nickname: String, skin: String):
 func _on_join_pressed(nickname: String, skin: String, address: String):
 	if _join_pending:
 		return
-	if address.strip_edges().is_empty() or Network.sanitize_address(address).is_empty():
-		main_menu.show_connection_status("Enter the host's IPv4 address or hostname, without a port.")
+	var endpoint := Network.parse_join_endpoint(address)
+	if endpoint.is_empty():
+		main_menu.show_connection_status("Enter an IPv4 address or hostname, optionally with :port (1–65535).")
 		return
-	var error = Network.join_game(nickname, skin, address)
+	var error = Network.join_game(nickname, skin, endpoint.address, endpoint.port)
 	if error:
 		_on_join_failed("Could not start the connection: " + error_string(error))
 
