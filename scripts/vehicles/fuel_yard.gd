@@ -38,6 +38,9 @@ const CAN_MESSAGES := {
 const FuelCan := preload("res://scripts/vehicles/fuel_can.gd")
 
 @export var filler: Marker3D
+@export var arena: Node3D
+## Playable volume in the arena's local space, measured from the floor and inner wall faces.
+@export var arena_bounds: AABB
 
 var can_notice := ""
 var _can_notice_until := 0
@@ -235,14 +238,7 @@ func _recover_holders() -> void:
 
 
 func _in_yard(position: Vector3) -> bool:
-	var offset := position - can.spawn_pose.origin
-	return (
-		position.is_finite()
-		and absf(offset.x) <= 50.0
-		and absf(offset.z) <= 50.0
-		and offset.y >= -6.0
-		and offset.y <= 25.0
-	)
+	return position.is_finite() and arena_bounds.has_point(arena.to_local(position))
 
 
 func _physics_process(delta: float) -> void:

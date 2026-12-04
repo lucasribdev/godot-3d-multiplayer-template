@@ -5,6 +5,7 @@ const Yard := preload("res://scripts/vehicles/fuel_yard.gd")
 const Can := preload("res://scripts/vehicles/fuel_can.gd")
 const ID := &"yard_wheel_01"
 const ROUNDING := 0.000001
+const WEST_WALL_POINT := Vector3(-47.0, 0.05, 0.0)
 
 var _control: String
 var _role: String
@@ -59,7 +60,7 @@ func _server() -> bool:
 	print("SMOKE server-ready")
 	if not await _server_race() or not await _server_first_fill() or not await _server_replay():
 		return false
-	if not await _server_recovery() or not await _server_empty_and_restart():
+	if not await _server_west_wall() or not await _server_recovery() or not await _server_empty_and_restart():
 		return false
 	if not await _wait(_yard.seats.is_parked, "parked before closing the session"):
 		return false
@@ -135,6 +136,37 @@ func _server_replay() -> bool:
 	return true
 
 
+func _server_west_wall() -> bool:
+	var holder := _can.holder_peer
+	var revision := _yard._can_revision
+	var liters := _can.level_liters
+	var tank := _tank()
+	var point := _arena_point(WEST_WALL_POINT)
+	_mark("west-wall")
+	if not await _wait(
+		func(): return _player(holder).global_position.distance_to(point) < 0.5,
+		"host received the carrier position near the west wall",
+	):
+		return false
+	await _ticks(12)
+	if not _check(
+		(
+			_can.location == Can.Location.HAND
+			and _can.holder_peer == holder
+			and _yard._can_revision == revision
+			and _near(_can.level_liters, liters)
+			and _near(_tank(), tank)
+		),
+		"west wall incorrectly relocated the held can or changed a balance",
+	):
+		return false
+	_mark("west-held")
+	if not await _wait_flags(["west-verified"], "carrier confirmed the same can stayed held"):
+		return false
+	print("SMOKE west-wall-carrier-retained-can-and-volumes")
+	return true
+
+
 func _server_recovery() -> bool:
 	if (
 		not await _wait_flags(["ordered"], "R removal then X drop from the same carrier")
@@ -165,12 +197,29 @@ func _server_recovery() -> bool:
 		acks.append("late-recovered")
 	if not await _wait_flags(acks, "clients agreed on recovered can state"):
 		return false
-	_can.global_position = Vector3(0.0, -20.0, 0.0)
-	await _ticks(2)
-	var recovered := _publish_recovered("outside-recovered", blocker)
-	if recovered:
-		print("SMOKE blocked-spawn-disconnect-and-invalid-position-volume-preserved")
-	return recovered
+	return await _recover_outside_arena(blocker)
+
+
+func _recover_outside_arena(blocker: StaticBody3D) -> bool:
+	var tank := _tank()
+	var invalid_points := {
+		"beyond-west-wall": Vector3(-51.0, 0.18, 0.0),
+		"outside-recovered": Vector3(0.0, -20.0, 0.0),
+	}
+	for marker: String in invalid_points:
+		var revision := _yard._can_revision
+		_can.global_position = _arena_point(invalid_points[marker])
+		await _ticks(2)
+		if (
+			not _check(
+				_yard._can_revision == revision + 1 and _near(_tank(), tank),
+				"one recovery without adding fuel from %s" % marker,
+			)
+			or not _publish_recovered(marker, blocker)
+		):
+			return false
+	print("SMOKE blocked-spawn-disconnect-and-invalid-position-volume-preserved")
+	return true
 
 
 func _publish_recovered(marker: String, blocker: StaticBody3D) -> bool:
@@ -277,7 +326,35 @@ func _carry() -> bool:
 	):
 		return false
 	_mark("replay-rejected")
-	return await _ordered_drop_then_disconnect()
+	return await _visit_west_wall() and await _ordered_drop_then_disconnect()
+
+
+func _visit_west_wall() -> bool:
+	var revision := _yard._can_revision
+	var tank := _tank()
+	if not await _wait_flags(["west-wall"], "host opened the west wall check"):
+		return false
+	_teleport(_arena_point(WEST_WALL_POINT))
+	if not await _wait_flags(["west-held"], "host retained the can near the west wall"):
+		return false
+	if not _check(
+		(
+			_can.location == Can.Location.HAND
+			and _can.holder_peer == _peer(_role)
+			and _yard._can_revision == revision
+			and _near(_can.level_liters, 0.16)
+			and _near(_tank(), tank)
+		),
+		"west wall carrier lost the held state or a replicated balance",
+	):
+		return false
+	_mark("west-verified")
+	return true
+
+
+func _arena_point(point: Vector3) -> Vector3:
+	var arena: Node3D = _level.get_node("Environment/Arena")
+	return arena.to_global(point)
 
 
 func _ordered_drop_then_disconnect() -> bool:
