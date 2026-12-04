@@ -17,3 +17,17 @@ python3 tools/validate.py
 ```
 
 A prova automatizada usa o host jogável, ações de entrada simuladas e o mesmo veículo da cena. São 36 passos a 55% em cada direção, com 0,0396 L esperados por trecho. A prova confere deslocamento, repouso, embalo, freio com e sem acelerador, limites do tanque e da transferência, retomada após transferência direta, corte de força a zero, frenagem física, precedência de R1 e texto do HUD. O validador executa a prova com limite de 25 segundos e preserva as regressões M0 e M1. A disposição gráfica do HUD, o teclado humano e o Forward+ ficam para o roteiro manual.
+
+## Galão e abastecimento manual
+
+1. Abra a mesma cena M2 com F6 no Godot 4.7-stable e hospede. O galão vermelho começa com 0,30 L. O tanque começa com 0,36 L dos 0,50 L disponíveis.
+2. Perto do galão, use C para pegá-lo. Ande alguns passos e confira se o galão acompanha a mão. Pressione V para checar a visibilidade em primeira pessoa. Use X em um local livre para soltar e C para recolher. Tente pegar a roda com o galão na mão e depois tente pegar o galão com a roda na mão. O aviso deve pedir a liberação da mão nos dois casos.
+3. Com o galão na mão, use B longe do carro. Depois aproxime-se do marcador **Bocal · B** na traseira e use B novamente, com o carro parado e a pé. O tanque fica cheio e o galão fica com 0,16 L. Use B outra vez e confirme que o aviso de tanque cheio mantém ambos os volumes.
+4. Para repetir com tanque vazio, ajuste `Initial Liters` do tanque para 0 no Inspetor antes de executar a cena. Deixe R1 vazio, abasteça e tente dirigir. R1 ainda bloqueia a tração. Depois de instalar a roda usando R, o carro pode dirigir. O galão vazio permanece carregável, e B informa que está vazio.
+5. Para revisar a legibilidade no Forward+, repita com o nível inicial de 0,004 L e R1 vazio. O painel deve mostrar **< 0,01 / 0,50 L** junto ao motivo **R1 vazio**. Com zero exato, mostra **0,00 / 0,50 L** e **Tanque vazio** junto ao motivo de R1.
+
+```bash
+godot --headless --fixed-fps 60 res://tests/headless/m2_fuel_can.tscn
+```
+
+A prova headless hospeda a cena M2 e simula C, R, X, B e a entrada no assento. Verifica identidade, colisão no chão, acompanhamento da mão, exclusão roda/galão, recusas, transferência parcial, conservação com tolerância de 0,000001 L, oferta sem efeito pela precisão e retomada com R1. A conferência visual e o teclado humano são passos manuais. A interação do galão e o HUD funcionam no host jogável. O galão, seu volume e a recuperação de um portador remoto serão tratados na #17.

@@ -232,6 +232,7 @@ def validate(logs):
                 ("m1_wheel", []),
                 ("m1_wheel_comparison", ["--fixed-fps", "60"]),
                 ("m2_fuel", ["--fixed-fps", "60"]),
+                ("m2_fuel_can", ["--fixed-fps", "60"]),
             ):
                 log = logs / f"{scene.replace('_', '-')}.log"
                 run_logged([*engine, *options, f"res://tests/headless/{scene}.tscn"], log, timeout=25, env=env)
