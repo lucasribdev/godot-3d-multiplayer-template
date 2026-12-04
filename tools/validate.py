@@ -164,8 +164,8 @@ def vehicle_session(engine, logs, control, env, scenario):
             command = [*engine, f"res://tests/headless/{scene}.tscn", "--", *args, role, str(control)]
             processes[role] = workers.enter_context(godot_process(command, log, worker_env)), log
 
-        def wait_flag(name):
-            deadline = time.monotonic() + 20
+        def wait_flag(name, timeout=20):
+            deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
                 for worker, log in processes.values():
                     engine_errors(log)
@@ -181,14 +181,14 @@ def vehicle_session(engine, logs, control, env, scenario):
         first_clients = ("driver", "observer") if scene == "m0_remote" else ("alice", "bob")
         for role in first_clients[:1] if scenario == "road_duo" else first_clients:
             start(role)
-        if scenario.endswith("playable"):
-            wait_flag("join-late")
+        if scenario.endswith("playable") or scenario == "road_duo":
+            wait_flag("join-late", timeout=50 if scenario == "road_duo" else 20)
             start("late")
         if scenario == "playable":
             wait_flag("try-fifth")
             start("fifth")
 
-        deadline = time.monotonic() + (60 if scenario == "road_duo" else 48)
+        deadline = time.monotonic() + 48
         for worker, log in processes.values():
             status = worker.wait(timeout=max(0.1, deadline - time.monotonic()))
             engine_errors(log)
