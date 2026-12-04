@@ -3,6 +3,12 @@
 [ext_resource type="PackedScene" path="res://scenes/tests/m2_fuel_yard.tscn" id="1_yard"]
 [ext_resource type="PackedScene" path="res://scenes/level/first_road_trip_geometry.tscn" id="2_road"]
 
+[ext_resource type="PackedScene" path="res://assets/vehicles/roadtrip/roadtrip_carroceria.glb" id="3_body"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/roadtrip/roadtrip_roda.glb" id="4_wheel"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_modular_wheel.tscn" id="5_modular"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/modular_wheel_slick.tscn" id="6_slick"]
+[ext_resource type="Script" path="res://scripts/level/road_trip_yard.gd" id="7_journey"]
+
 [node name="Level" node_paths=PackedStringArray("spawn_center") instance=ExtResource("1_yard")]
 alternate_scene = "res://scenes/level/level.tscn"
 alternate_scene_label = "TEST ARENA"
@@ -21,20 +27,82 @@ visible = false
 [node name="Vehicle" parent="Environment"]
 position = Vector3(0, 0.56, 0)
 
+[node name="Chassis" parent="Environment/Vehicle"]
+visible = false
+
+[node name="Cab" parent="Environment/Vehicle"]
+visible = false
+
+[node name="FixedBattery" parent="Environment/Vehicle"]
+visible = false
+
+[node name="Wagon" parent="Environment/Vehicle" instance=ExtResource("3_body")]
+
+[node name="Tire" parent="Environment/Vehicle/FrontLeft"]
+visible = false
+
+[node name="WagonWheel" parent="Environment/Vehicle/FrontLeft" instance=ExtResource("4_wheel")]
+
+[node name="Tire" parent="Environment/Vehicle/RearLeft"]
+visible = false
+
+[node name="WagonWheel" parent="Environment/Vehicle/RearLeft" instance=ExtResource("4_wheel")]
+
+[node name="Tire" parent="Environment/Vehicle/RearRight"]
+visible = false
+
+[node name="WagonWheel" parent="Environment/Vehicle/RearRight" instance=ExtResource("4_wheel")]
+
 [node name="FuelTank" parent="Environment/Vehicle"]
-capacity_liters = 6.0
-initial_liters = 6.0
+capacity_liters = 0.8
+initial_liters = 0.29
 
 [node name="VehicleSeats" parent="." node_paths=PackedStringArray("recovery_origin")]
 recovery_origin = NodePath("../Environment/RoadTrip")
 recovery_bounds = AABB(-38, -6, -20, 76, 31, 194)
 
-[node name="WheelYard" parent="." node_paths=PackedStringArray("arena")]
+[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker")]
+script = ExtResource("7_journey")
+finish_marker = NodePath("../Environment/RoadTrip/Anchors/Finish")
 arena = NodePath("../Environment/RoadTrip")
 arena_bounds = AABB(-38, -6, -20, 76, 31, 194)
 
 [node name="LooseWheel" parent="WheelYard/Parts"]
 position = Vector3(-3.25, 0.43, 1.55)
 
+[node name="Tire" parent="WheelYard/Parts/LooseWheel"]
+visible = false
+
+[node name="Hub" parent="WheelYard/Parts/LooseWheel"]
+visible = false
+
+[node name="WagonWheel" parent="WheelYard/Parts/LooseWheel" instance=ExtResource("4_wheel")]
+
+[node name="SpareGrip" parent="WheelYard/Parts" instance=ExtResource("5_modular")]
+position = Vector3(9.0, 0.43, 59.0)
+piece_id = &"roadtrip_grip_spare"
+
+[node name="SpareSlick" parent="WheelYard/Parts" instance=ExtResource("6_slick")]
+position = Vector3(11.0, 0.43, 59.0)
+piece_id = &"roadtrip_slick"
+
 [node name="FuelCan" parent="WheelYard"]
 position = Vector3(8.9, 0.18, 55.7)
+initial_liters = 0.80
+
+[node name="JourneyHUD" type="CanvasLayer" parent="WheelYard"]
+
+[node name="Objective" type="Label" parent="WheelYard/JourneyHUD"]
+visible = false
+anchor_right = 1.0
+offset_top = 17.0
+offset_bottom = 48.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[editable path="Environment/Vehicle"]
+[editable path="WheelYard/Parts/LooseWheel"]

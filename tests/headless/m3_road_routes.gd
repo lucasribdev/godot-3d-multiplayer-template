@@ -2,9 +2,11 @@ extends Node
 
 const ARENA := "res://scenes/level/level.tscn"
 const COURSE := "res://scenes/level/first_road_trip.tscn"
-const Yard := preload("res://scripts/vehicles/fuel_yard.gd")
+const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
 const TIRE_ID := &"yard_wheel_01"
+const GRIP_SPARE := &"roadtrip_grip_spare"
+const SLICK_SPARE := &"roadtrip_slick"
 const TARGET_SPEED := 5.1
 
 var _level: Node3D
@@ -33,14 +35,14 @@ func _run() -> void:
 	await _tree.scene_changed
 	if not _check(_tree.current_scene.scene_file_path == COURSE, "arena menu opens the road trip"):
 		return
-	if not await _drive_route("Asphalt"):
-		return
-	_network.leave_game()
-	await _tree.process_frame
-	if not await _drive_route("Dirt"):
-		return
-	_network.leave_game()
-	await _tree.process_frame
+	for branch: String in ["Asphalt", "Dirt"]:
+		for spare: StringName in [GRIP_SPARE, SLICK_SPARE]:
+			if not await _drive_route(branch, spare):
+				return
+			if branch == "Dirt" and spare == SLICK_SPARE and not await _check_recovery():
+				return
+			_network.leave_game()
+			await _tree.process_frame
 	_tree.current_scene.main_menu.scenario_button.pressed.emit()
 	await _tree.scene_changed
 	if _check(_tree.current_scene.scene_file_path == ARENA, "road trip menu returns to the original arena"):
@@ -64,6 +66,8 @@ func _start_trip() -> bool:
 	if not await _parked():
 		return false
 	var wheel: Node3D = _yard._parts[TIRE_ID]
+	if not _check_walls(wheel):
+		return false
 	_player.global_position = wheel.global_position + Vector3(-1.1, -0.36, 0)
 	if not _check(
 		_yard.apply_action(_player, Yard.Action.PICK_UP, TIRE_ID) == Yard.Result.OK, "pick up the garage wheel"
@@ -77,6 +81,23 @@ func _start_trip() -> bool:
 	return await _board_driver()
 
 
+func _check_walls(wheel: Node3D) -> bool:
+	var wheel_spawn := wheel.global_position
+	var can_spawn := _yard.can.global_position
+	wheel.global_position = Vector3(0.0, 0.43, -7.35)
+	_player.global_position = Vector3(0.0, 0.12, -8.75)
+	var wheel_result := _yard.apply_action(_player, Yard.Action.PICK_UP, TIRE_ID)
+	wheel.global_position = wheel_spawn
+	_yard.can.global_position = Vector3(12, 0.23, 59.7)
+	_player.global_position = Vector3(12, 0.12, 60.65)
+	var can_result := _yard.apply_can_action(_player, Yard.CanAction.PICK_UP)
+	_yard.can.global_position = can_spawn
+	return _check(
+		wheel_result == Yard.Result.OUT_OF_REACH and can_result == Yard.CanResult.OUT_OF_REACH,
+		"garage and station walls block interactions inside the reach radius",
+	)
+
+
 func _board_driver() -> bool:
 	_player.global_position = _seats.vehicle.to_global(Vector3(1.65, -0.34, 0.65))
 	_seats.request_entry(VehicleSeats.DRIVER)
@@ -87,7 +108,7 @@ func _board_driver() -> bool:
 	return _check(false, "driver seat available")
 
 
-func _drive_route(branch: String) -> bool:
+func _drive_route(branch: String, spare: StringName) -> bool:
 	if not await _start_trip() or not _check_layout():
 		return false
 	var car := _seats.vehicle
@@ -100,6 +121,9 @@ func _drive_route(branch: String) -> bool:
 		var position := car.global_position
 		length += position.distance_to(previous)
 		previous = position
+		if not _yard.refueled and position.z >= 51.0:
+			if not await _service_station(spare):
+				return false
 		var offset := route[index] - position
 		offset.y = 0
 		if offset.length() < 2.0:
@@ -113,12 +137,82 @@ func _drive_route(branch: String) -> bool:
 				and car.global_basis.y.dot(Vector3.UP) > 0.82
 				and car.fuel_tank.level_liters > 0.0
 			),
-			"trip within recovery area, upright and powered on " + branch,
+			"trip upright and powered on %s near %s (%.3f L)" % [branch, position, car.fuel_tank.level_liters],
 		):
 			return false
 		_steer_toward(car, route[index])
 		await _tree.physics_frame
 	return _check(false, "%s stalled at waypoint %d by %s" % [branch, index, car.global_position])
+
+
+func _service_station(spare: StringName) -> bool:
+	_release_drive()
+	Input.action_press("jump")
+	var parked := await _parked()
+	Input.action_release("jump")
+	if not parked:
+		return false
+	var car := _seats.vehicle
+	var arrival_fuel := car.fuel_tank.level_liters
+	if not _check(arrival_fuel > 0.0 and arrival_fuel < 0.19, "station reached with limited starting fuel"):
+		return false
+	_seats.request_exit()
+	for _tick in 40:
+		if not _player.is_in_vehicle:
+			break
+		await _tree.physics_frame
+	if not _check(not _player.is_in_vehicle, "exit at station"):
+		return false
+	if not _refuel(arrival_fuel) or not _replace_wheel(spare):
+		return false
+	print(
+		(
+			"PASS station | %.3f L before refuel | %s grip %.2f"
+			% [
+				arrival_fuel,
+				spare,
+				_yard.socket.wheel_friction_slip,
+			]
+		)
+	)
+	return await _board_driver()
+
+
+func _refuel(arrival_fuel: float) -> bool:
+	_player.global_position = _yard.can.global_position + Vector3(-0.8, 0.0, 0)
+	if not _check(_yard.apply_can_action(_player, Yard.CanAction.PICK_UP) == Yard.CanResult.OK, "pick up station can"):
+		return false
+	_player.global_position = _yard.filler.global_position + Vector3(-0.9, -0.30, 0)
+	if not _check(_yard.apply_can_action(_player, Yard.CanAction.REFUEL) == Yard.CanResult.OK, "refuel at the filler"):
+		return false
+	return _check(
+		(
+			_yard.refueled
+			and _seats.vehicle.fuel_tank.level_liters > arrival_fuel
+			and _yard.apply_can_action(_player, Yard.CanAction.DROP) == Yard.CanResult.OK
+		),
+		"host tracks fuel transfer and the can can be set down",
+	)
+
+
+func _replace_wheel(spare: StringName) -> bool:
+	_player.global_position = _yard.socket.global_position + Vector3(-0.9, -0.22, 0)
+	if not _check(_yard.apply_action(_player, Yard.Action.REMOVE, TIRE_ID) == Yard.Result.OK, "remove garage wheel"):
+		return false
+	if not _check(_yard.apply_action(_player, Yard.Action.DROP, TIRE_ID) == Yard.Result.OK, "drop garage wheel"):
+		return false
+	var new_wheel: Node3D = _yard._parts[spare]
+	_player.global_position = new_wheel.global_position + Vector3(-0.8, -0.36, 0)
+	if not _check(_yard.apply_action(_player, Yard.Action.PICK_UP, spare) == Yard.Result.OK, "pick up spare wheel"):
+		return false
+	_player.global_position = _yard.socket.global_position + Vector3(-0.9, -0.22, 0)
+	return _check(
+		(
+			_yard.apply_action(_player, Yard.Action.INSTALL, spare) == Yard.Result.OK
+			and is_equal_approx(_yard.socket.wheel_friction_slip, new_wheel.tire_grip)
+		),
+		"install the station wheel and apply its grip",
+	)
 
 
 func _steer_toward(car: Vehicle, target: Vector3) -> void:
@@ -142,7 +236,8 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 		return false
 	Input.action_release("jump")
 	var car := _seats.vehicle
-	var parking_valid := absf(car.global_position.x) < 3.5 and car.global_position.z >= 159.5
+	await _tree.physics_frame
+	var parking_valid := absf(car.global_position.x) < 3.5 and car.global_position.z >= 159.5 and _yard.completed
 	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "park at the common finish without recovery"):
 		return false
 	_seats.request_exit()
@@ -157,6 +252,30 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 			return true
 		await _tree.physics_frame
 	return _check(false, "safe exit available at the common finish")
+
+
+func _check_recovery() -> bool:
+	if not await _board_driver():
+		return false
+	var recovery_epoch: int = _seats._drive._pose_epoch
+	var wheel: Node3D = _yard._parts[GRIP_SPARE]
+	var outside := Vector3(55.0, -10.0, 180.0)
+	wheel.global_position = outside
+	_yard.can.global_position = outside
+	_seats._drive.teleport(Transform3D(Basis.IDENTITY, outside))
+	for _tick in 120:
+		if (
+			_seats._drive._pose_epoch >= recovery_epoch + 2
+			and not _player.is_in_vehicle
+			and _seats.vehicle.global_position.z < 3.0
+			and _player.global_position.distance_to(_seats.vehicle.global_position) < 10.0
+			and _yard._in_yard(wheel.global_position)
+			and _yard._in_yard(_yard.can.global_position)
+		):
+			print("PASS recovery | vehicle, occupied seat, wheel and can")
+			return true
+		await _tree.physics_frame
+	return _check(false, "vehicle, occupant and dropped resources return from outside the road bounds")
 
 
 func _parked() -> bool:

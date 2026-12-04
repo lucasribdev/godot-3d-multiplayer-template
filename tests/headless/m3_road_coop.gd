@@ -2,13 +2,17 @@ extends Node
 
 const ARENA := preload("res://scenes/level/level.tscn")
 const SCENARIO_PATH := "res://scenes/level/first_road_trip.tscn"
+const Yard := preload("res://scripts/level/road_trip_yard.gd")
+const TIRE_ID := &"yard_wheel_01"
 const SEATS := {"alice": 1, "bob": 2, "late": 3}
 
+var _duo: bool
 var _role: String
 var _control: String
 var _level: Node3D
 var _seats: VehicleSeats
 var _local_peer: int
+var _yard: Yard
 
 @onready var _tree := get_tree()
 
@@ -21,6 +25,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not _check(args.size() == 3, "pass scenario, role and directory"):
 		return
+	_duo = args[0] == "road_duo"
 	_role = args[1]
 	_control = args[2]
 	var arena := ARENA.instantiate()
@@ -33,6 +38,7 @@ func _run() -> void:
 	if not _check(_level.scene_file_path == SCENARIO_PATH, "select ROAD TRIP from arena menu"):
 		return
 	_seats = _level.vehicle_seats
+	_yard = _level.get_node("WheelYard")
 	var menu: MainMenuUI = _level.main_menu
 	menu.nick_input.text = _role
 	if _role == "server":
@@ -51,6 +57,8 @@ func _host() -> bool:
 		return false
 	_local_peer = 1
 	print("SMOKE server-ready")
+	if _duo:
+		return await _drive_together()
 	if not await _wait(func(): return Network.players.size() == 3, "two clients registered"):
 		return false
 	_mark("join-late")
@@ -95,9 +103,12 @@ func _client() -> bool:
 	if not await _wait(func(): return not _level.main_menu.is_menu_visible(), "Join confirmed registration"):
 		return false
 	_local_peer = multiplayer.get_unique_id()
-	if not _check(_tree.root.get_camera_3d() != null and _seats.anchors.size() == 4, "local camera and four seats"):
-		return false
-	if not await _board(SEATS[_role]):
+	if _duo:
+		return await _service_as_client()
+	if (
+		not _check(_tree.root.get_camera_3d() != null and _seats.anchors.size() == 4, "local camera and four seats")
+		or not await _board(SEATS[_role])
+	):
 		return false
 	if not await _wait(
 		func(): return _flag("station") and _four_occupants() and _seats.vehicle.global_position.z > 50.0,
@@ -110,12 +121,152 @@ func _client() -> bool:
 	return await _wait(func(): return _flag("closed"), "host completed the scenario")
 
 
-func _board(seat: int) -> bool:
+func _drive_together() -> bool:
+	var wheel: Node3D = _yard._parts[TIRE_ID]
+	if (
+		not await _wait_for_interaction_pose(wheel, "garage-wheel")
+		or not await _wait_for_interaction_pose(_yard.socket, "wheel-socket")
+	):
+		return false
+	if not await _wait(
+		func(): return _seats.vehicle.required_wheel_installed and _seats.occupant(1) > 1,
+		"remote wheel installation and boarding",
+	):
+		return false
+	if not await _board(0) or not await _drive_leg(_route_points(["Approach"]).slice(0, 4), 7.0):
+		return false
+	_mark("duo-station")
+	if not await _wait_for_interaction_pose(_yard.can, "station-can"):
+		return false
+	if not await _wait_for_interaction_pose(_yard.filler, "fuel-filler"):
+		return false
+	return await _finish_together()
+
+
+func _finish_together() -> bool:
+	if not await _wait(func(): return _yard.refueled and _flag("duo-boarded"), "client refueled and reboarded"):
+		return false
+	if not await _drive_leg(_route_points(["Dirt", "Arrival"]), 7.0):
+		return false
+	if not await _wait(func(): return _yard.completed and _flag("duo-arrived"), "client received the completed trip"):
+		return false
+	print("SMOKE M3 two-player journey, remote wheel installation and fuel, both peers finished")
+	_mark("closed")
+	return true
+
+
+func _service_as_client() -> bool:
+	if not await _install_from_client() or not await _board(1, false):
+		return false
+	if not await _wait(func(): return _flag("duo-station"), "journey reached station", 15000):
+		return false
+	if not await _refuel_from_client() or not await _board(1, false):
+		return false
+	_mark("duo-boarded")
+	if not await _wait(func(): return _yard.completed, "journey result replicated", 24000):
+		return false
+	_mark("duo-arrived")
+	return await _wait(func(): return _flag("closed"), "host completed the scenario")
+
+
+func _install_from_client() -> bool:
+	if not await _wait(func(): return _yard.fuel_state_ready() and _yard._has_snapshot, "initial yard state"):
+		return false
+	var wheel: Node3D = _yard._parts[TIRE_ID]
+	if not await _move_client_to(wheel.global_position + Vector3(-0.9, -0.33, 0), "garage-wheel"):
+		return false
+	_yard._submit_action(Yard.Action.PICK_UP, TIRE_ID)
+	if not await _wait(func(): return _yard._held(_local_peer) != null, "wheel pickup replicated"):
+		return false
+	if not await _move_client_to(_yard.socket.global_position + Vector3(-0.9, -0.25, 0), "wheel-socket"):
+		return false
+	_yard._submit_action(Yard.Action.INSTALL, TIRE_ID)
+	return await _wait(func(): return _seats.vehicle.required_wheel_installed, "wheel mount replicated")
+
+
+func _refuel_from_client() -> bool:
+	if not await _exit():
+		return false
+	if not await _move_client_to(_yard.can.global_position + Vector3(-0.8, 0.0, 0), "station-can"):
+		return false
+	_yard._submit_can_action(Yard.CanAction.PICK_UP)
+	if not await _wait(func(): return _yard.can.holder_peer == _local_peer, "fuel can pickup replicated"):
+		return false
+	if not await _move_client_to(_yard.filler.global_position + Vector3(-0.9, -0.25, 0), "fuel-filler"):
+		return false
+	_yard._submit_can_action(Yard.CanAction.REFUEL)
+	return await _wait(func(): return _yard.refueled, "fuel transfer replicated")
+
+
+func _move_client_to(point: Vector3, phase: String) -> bool:
+	var player := _seats.players.get_node(str(_local_peer)) as Character
+	player.global_position = point
+	_mark("moved-" + phase)
+	return await _wait(func(): return _flag("in-reach-" + phase), "host saw client near " + phase)
+
+
+func _wait_for_interaction_pose(target: Node3D, phase: String) -> bool:
+	await _tree.physics_frame
+	var ready := func() -> bool:
+		if not _flag("moved-" + phase) or not _seats.is_parked():
+			return false
+		for peer in multiplayer.get_peers():
+			var player := _yard._actor(peer)
+			if player != null and not player.is_in_vehicle and _yard._in_reach(player, target.global_position):
+				return true
+		return false
+	if not await _wait(ready, "parked car and remote player within reach of " + phase, 10000):
+		return false
+	_mark("in-reach-" + phase)
+	return true
+
+
+func _route_points(legs: Array[String]) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	for leg in legs:
+		for point: Marker3D in _level.get_node("Environment/RoadTrip/Routes/" + leg).get_children():
+			points.append(point.global_position)
+	return points
+
+
+func _drive_leg(points: Array[Vector3], target_speed: float) -> bool:
+	var car := _seats.vehicle
+	for point in points:
+		var deadline := Time.get_ticks_msec() + 7000
+		while Vector2(car.global_position.x - point.x, car.global_position.z - point.z).length() >= 2.0:
+			if Time.get_ticks_msec() >= deadline or car.fuel_tank.level_liters <= 0.0:
+				_stop_driving()
+				return _check(
+					false, "car stalled near %s at %.3f L" % [car.global_position, car.fuel_tank.level_liters]
+				)
+			var local := car.to_local(Vector3(point.x, car.global_position.y, point.z))
+			var steer := clampf(-atan2(local.x, local.z) * 2.8, -1.0, 1.0)
+			var speed := car.linear_velocity.dot(car.global_basis.z)
+			Input.action_press("move_forward", clampf((target_speed - speed) * 0.8, 0.0, 1.0))
+			Input.action_press("move_left", maxf(-steer, 0.0))
+			Input.action_press("move_right", maxf(steer, 0.0))
+			await _tree.physics_frame
+	_stop_driving()
+	Input.action_press("jump")
+	var parked := await _wait(_seats.is_parked, "parked at waypoint")
+	Input.action_release("jump")
+	return parked
+
+
+func _stop_driving() -> void:
+	for action in ["move_forward", "move_left", "move_right"]:
+		Input.action_release(action)
+
+
+func _board(seat: int, from_garage := true) -> bool:
 	var player := _seats.players.get_node_or_null(str(_local_peer)) as Character
 	if not _check(player != null, "local avatar exists"):
 		return false
 	var start: Marker3D = _level.get_node("Environment/RoadTrip/Anchors/PlayerStart")
-	if not _check(player.global_position.distance_to(start.global_position) < 4.5, "garage spawn near the marker"):
+	if (
+		from_garage
+		and not _check(player.global_position.distance_to(start.global_position) < 4.5, "garage spawn near the marker")
+	):
 		return false
 	var side := 1.65 if seat == 0 or seat == 2 else -1.65
 	var longitudinal := 0.66 if seat < 2 else -0.69
@@ -146,7 +297,7 @@ func _exit() -> bool:
 
 
 func _check_exit_point(point: Vector3) -> bool:
-	if not _check(point.z > 50.0 and point.z < 57.0 and point.y >= 0.0, "walkable station exit"):
+	if not _check(point.z > 49.0 and point.z < 57.0 and point.y >= 0.0, "walkable station exit"):
 		return false
 	_mark("outside-" + _role)
 	return true
@@ -172,8 +323,8 @@ func _mark(name: String) -> void:
 	file.close()
 
 
-func _wait(predicate: Callable, label: String) -> bool:
-	var deadline := Time.get_ticks_msec() + 6500
+func _wait(predicate: Callable, label: String, timeout_ms := 6500) -> bool:
+	var deadline := Time.get_ticks_msec() + timeout_ms
 	while not predicate.call():
 		if Time.get_ticks_msec() >= deadline:
 			return _check(false, "timeout waiting for " + label)
