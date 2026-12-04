@@ -30,8 +30,9 @@ func accept_fuel(offered_liters: float) -> float:
 	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return 0.0
 	var accepted := minf(offered_liters, capacity_liters - _level_liters)
-	_level_liters = minf(_level_liters + accepted, capacity_liters)
-	return accepted
+	var previous := _level_liters
+	_level_liters = minf(previous + accepted, capacity_liters)
+	return minf(_level_liters - previous, accepted)
 
 
 ## Called once by the simulating vehicle with the load remaining after the drive gates.
