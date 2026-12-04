@@ -31,12 +31,14 @@ var _parts: Dictionary[StringName, Wheel] = {}
 var _pending_keys: Array[Key] = []
 var _notice := ""
 var _notice_until := 0
+var _default_grip: float
 
 @onready var _rack: Node3D = $Parts
 @onready var _hud: Label = $WheelHUD/Status
 
 
 func _ready() -> void:
+	_default_grip = socket.wheel_friction_slip
 	var original_tire := socket.get_node("Tire") as MeshInstance3D
 	original_tire.hide()
 	for child in _rack.get_children():
@@ -114,7 +116,14 @@ func _check_socket(peer: int, action: Action, piece: Wheel) -> Result:
 
 
 func _register(piece: Wheel) -> bool:
+	if _parts.get(piece.piece_id) == piece:
+		return true
 	if piece.piece_id.is_empty() or _parts.has(piece.piece_id):
+		push_warning("Roda ignorada em %s: ID vazio ou duplicado (%s)." % [piece.get_path(), piece.piece_id])
+		piece.hide()
+		piece.collision_layer = 0
+		piece.collision_mask = 0
+		piece.queue_free()
 		return false
 	_parts[piece.piece_id] = piece
 	return true
@@ -166,9 +175,10 @@ func _drop_pose(actor: Character, piece: Wheel) -> Transform3D:
 
 
 func _refresh_socket() -> void:
-	var filled := _installed() != null
-	seats.vehicle.required_wheel_installed = filled
-	slot_label.text = "R1 · roda %s" % ("instalada" if filled else "compatível")
+	var mounted := _installed()
+	socket.wheel_friction_slip = mounted.tire_grip if mounted != null else _default_grip
+	seats.vehicle.required_wheel_installed = mounted != null
+	slot_label.text = "R1 · %s" % (mounted.variant_name if mounted != null else "roda compatível")
 
 
 func _reset_parts() -> void:
@@ -258,7 +268,11 @@ func _process(_delta: float) -> void:
 	var local := _actor(multiplayer.get_unique_id())
 	_hud.visible = local != null and not get_parent().is_camera_input_blocked()
 	if _hud.visible:
-		var status := "Instalada" if _installed() != null else "Vazio · carro freado"
+		var mounted := _installed()
+		var held := _held(local.get_multiplayer_authority())
+		var status := mounted.variant_name if mounted != null else "Vazio · carro freado"
 		_hud.text = "R: pegar / instalar / remover    X: soltar\nEncaixe dianteiro direito · %s" % status
+		if held != null:
+			_hud.text += "    Na mão · %s" % held.variant_name
 		if Time.get_ticks_msec() < _notice_until:
 			_hud.text += "\n" + _notice
