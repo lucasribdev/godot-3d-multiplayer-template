@@ -25,9 +25,11 @@ modulate = Color(1, 0.8, 0.52, 1)
 outline_size = 8
 text = "Bocal · B"
 
-[node name="WheelYard" parent="." node_paths=PackedStringArray("filler")]
+[node name="WheelYard" parent="." node_paths=PackedStringArray("filler", "arena")]
 script = ExtResource("4_fuel_yard")
 filler = NodePath("../Environment/Vehicle/FuelFiller")
+arena = NodePath("../Environment/Arena")
+arena_bounds = AABB(-49, -6, -49, 98, 31, 98)
 
 [node name="FuelCan" parent="WheelYard" instance=ExtResource("5_can")]
 position = Vector3(3.15, 2.4343, -1.4)

@@ -140,8 +140,13 @@ def smoke(command, logs, control, env):
 def vehicle_session(engine, logs, control, env, scenario):
     control.mkdir()
     logs.mkdir()
-    wheel_coop = scenario.startswith("wheel_")
-    scene = "m1_wheel_coop" if wheel_coop else ("m0_seats" if scenario == "seats" else "m0_remote")
+    scene = {
+        "seats": "m0_seats",
+        "wheel_dedicated": "m1_wheel_coop",
+        "wheel_playable": "m1_wheel_coop",
+        "fuel_dedicated": "m2_fuel_coop",
+        "fuel_playable": "m2_fuel_coop",
+    }.get(scenario, "m0_remote")
     args = [] if scenario == "seats" else [scenario]
 
     with ExitStack() as workers:
@@ -171,10 +176,10 @@ def vehicle_session(engine, logs, control, env, scenario):
 
         start("server")
         await_event(*processes["server"], "server-ready")
-        first_clients = ("alice", "bob") if scenario == "seats" or wheel_coop else ("driver", "observer")
+        first_clients = ("driver", "observer") if scene == "m0_remote" else ("alice", "bob")
         for role in first_clients:
             start(role)
-        if scenario in ("playable", "wheel_playable"):
+        if scenario.endswith("playable"):
             wait_flag("join-late")
             start("late")
         if scenario == "playable":
@@ -239,7 +244,9 @@ def validate(logs):
                 engine_errors(log)
                 print(log.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
-            for scenario in ("seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable"):
+            for scenario in (
+                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable",
+            ):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
 
 
