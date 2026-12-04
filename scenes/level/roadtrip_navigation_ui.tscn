@@ -83,4 +83,4 @@ theme_override_font_sizes/font_size = 19
 
 [node name="Radio" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("3_radio")
-volume_db = -2.0
+volume_db = -5.0
