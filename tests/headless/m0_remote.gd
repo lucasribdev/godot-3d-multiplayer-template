@@ -383,8 +383,7 @@ func _replace_driver(player: Character) -> bool:
 	var old_generation: int = _drive.driver_generation
 	if not await _wait(func(): return _flag("replace"), "driver replacement signal"):
 		return false
-	_seats.request_exit()
-	if not await _wait(func(): return not player.is_in_vehicle, "replacement exited passenger bank"):
+	if not await _exit_for_replacement(player):
 		return false
 	player.global_position = _seats.vehicle.to_global(Vector3(1.42, -0.32, 0.66))
 	await _ticks(15)
@@ -396,6 +395,23 @@ func _replace_driver(player: Character) -> bool:
 	_mark("old-lease-tried")
 	Input.action_press("move_forward")
 	return true
+
+
+func _exit_for_replacement(player: Character) -> bool:
+	for _attempt in 8:
+		_seats._notice = ""
+		_seats.request_exit()
+		if not await _wait(
+			func(): return not player.is_in_vehicle or not _seats._notice.is_empty(), "replacement exit response", 1500
+		):
+			return false
+		if not player.is_in_vehicle:
+			return true
+		# Settling can cross the stop threshold between the server marker and the request.
+		if _seats._notice != "Espere o veículo parar.":
+			break
+		await _ticks(15)
+	return _expect(false, "replacement exit refused: " + _seats._notice)
 
 
 func _late() -> bool:
