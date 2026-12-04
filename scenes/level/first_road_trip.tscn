@@ -57,12 +57,16 @@ visible = false
 capacity_liters = 0.8
 initial_liters = 0.29
 
+[node name="Label" parent="Environment/Vehicle/FuelFiller"]
+text = "Bocal · R"
+
 [node name="VehicleSeats" parent="." node_paths=PackedStringArray("recovery_origin")]
 recovery_origin = NodePath("../Environment/RoadTrip")
 recovery_bounds = AABB(-38, -6, -20, 76, 31, 194)
 
 [node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker")]
 script = ExtResource("7_journey")
+controls_hint = "R interagir · X soltar"
 finish_marker = NodePath("../Environment/RoadTrip/Anchors/Finish")
 arena = NodePath("../Environment/RoadTrip")
 arena_bounds = AABB(-38, -6, -20, 76, 31, 194)
@@ -89,6 +93,9 @@ piece_id = &"roadtrip_slick"
 [node name="FuelCan" parent="WheelYard"]
 position = Vector3(8.9, 0.18, 55.7)
 initial_liters = 0.80
+
+[node name="Status" parent="FuelHUD"]
+controls_hint = ""
 
 [node name="JourneyHUD" type="CanvasLayer" parent="WheelYard"]
 

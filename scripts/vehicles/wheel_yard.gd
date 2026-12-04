@@ -29,7 +29,7 @@ const MESSAGES := {
 	Result.ON_FOOT: "Desembarque para manusear a roda.",
 	Result.MOVING: "Espere o carro parar.",
 	Result.UNKNOWN_PART: "Nenhuma roda disponível.",
-	Result.OUT_OF_REACH: "Aproxime-se da roda ou do encaixe.",
+	Result.OUT_OF_REACH: "Aproxime-se do objeto ou do encaixe.",
 	Result.WRONG_STATE: "A roda não está no local exigido pela ação.",
 	Result.HAND_FULL: "Solte o que está na mão.",
 	Result.WRONG_FIT: "A peça é incompatível com o encaixe R1.",
@@ -41,6 +41,7 @@ const MESSAGES := {
 @export var seats: VehicleSeats
 @export var socket: VehicleWheel3D
 @export var slot_label: Label3D
+@export var controls_hint := "R: pegar / instalar / remover    X: soltar"
 
 var _parts: Dictionary[StringName, Wheel] = {}
 var _pending_keys: Array[Key] = []
@@ -494,7 +495,7 @@ func _process(_delta: float) -> void:
 		var mounted := _installed()
 		var held := _held(local.get_multiplayer_authority())
 		var status := mounted.variant_name if mounted != null else "Vazio · carro freado"
-		_hud.text = "R: pegar / instalar / remover    X: soltar\nEncaixe dianteiro direito · %s" % status
+		_hud.text = "%s\nEncaixe dianteiro direito · %s" % [controls_hint, status]
 		if held != null:
 			_hud.text += "    Na mão · %s" % held.variant_name
 		if Time.get_ticks_msec() < _notice_until:

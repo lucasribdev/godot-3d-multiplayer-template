@@ -93,7 +93,7 @@ func _exit_participants() -> bool:
 			return false
 	if not _check(_seats.occupant(0) == 0 and _seats.occupant(3) == 0, "seats cleared after exit"):
 		return false
-	print("SMOKE M3 four seats and four clear exits at the station")
+	print("SMOKE M3 four forward-facing occupants and clear exits at the station")
 	Network.leave_game()
 	_mark("closed")
 	return true
@@ -175,12 +175,12 @@ func _install_from_client() -> bool:
 	var wheel: Node3D = _yard._parts[TIRE_ID]
 	if not await _move_client_to(wheel.global_position + Vector3(-0.9, -0.33, 0), "garage-wheel"):
 		return false
-	_yard._submit_action(Yard.Action.PICK_UP, TIRE_ID)
+	_press_interaction(KEY_R)
 	if not await _wait(func(): return _yard._held(_local_peer) != null, "wheel pickup replicated"):
 		return false
 	if not await _move_client_to(_yard.socket.global_position + Vector3(-0.9, -0.25, 0), "wheel-socket"):
 		return false
-	_yard._submit_action(Yard.Action.INSTALL, TIRE_ID)
+	_press_interaction(KEY_R)
 	return await _wait(func(): return _seats.vehicle.required_wheel_installed, "wheel mount replicated")
 
 
@@ -189,13 +189,25 @@ func _refuel_from_client() -> bool:
 		return false
 	if not await _move_client_to(_yard.can.global_position + Vector3(-0.8, 0.0, 0), "station-can"):
 		return false
-	_yard._submit_can_action(Yard.CanAction.PICK_UP)
+	_press_interaction(KEY_R)
 	if not await _wait(func(): return _yard.can.holder_peer == _local_peer, "fuel can pickup replicated"):
 		return false
 	if not await _move_client_to(_yard.filler.global_position + Vector3(-0.9, -0.25, 0), "fuel-filler"):
 		return false
-	_yard._submit_can_action(Yard.CanAction.REFUEL)
-	return await _wait(func(): return _yard.refueled, "fuel transfer replicated")
+	_press_interaction(KEY_R)
+	if not await _wait(func(): return _yard.refueled, "fuel transfer replicated"):
+		return false
+	_press_interaction(KEY_X)
+	return await _wait(func(): return _yard.can.holder_peer == 0, "fuel can drop replicated")
+
+
+func _press_interaction(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _move_client_to(point: Vector3, phase: String) -> bool:
@@ -307,7 +319,10 @@ func _four_occupants() -> bool:
 	var peers: Dictionary[int, bool] = {}
 	for seat in 4:
 		var peer := _seats.occupant(seat)
-		if peer == 0 or peers.has(peer):
+		var player := _seats.players.get_node_or_null(str(peer)) as Character
+		if player == null or peers.has(peer):
+			return false
+		if player._body.global_basis.z.dot(_seats.vehicle.global_basis.z) < 0.9:
 			return false
 		peers[peer] = true
 	return true
