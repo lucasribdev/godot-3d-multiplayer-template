@@ -233,6 +233,13 @@ def validate(logs):
             log = logs / "startup.log"
             run_logged([*engine, "--quit-after", "60"], log, timeout=25, env=env)
             engine_errors(log)
+            log = logs / "join-menu.log"
+            run_logged(
+                [*engine, "--script", "res://tests/headless/join_menu.gd"],
+                log, timeout=25, env=env,
+            )
+            engine_errors(log)
+            print(log.read_text().strip())
             for scene, options in (
                 ("m1_wheel", []),
                 ("m1_wheel_comparison", ["--fixed-fps", "60"]),

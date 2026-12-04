@@ -3,6 +3,7 @@ extends Control
 
 signal host_pressed(nickname: String, skin: String)
 signal join_pressed(nickname: String, skin: String, address: String)
+signal join_cancelled
 signal quit_pressed
 
 const SKIN_OPTIONS: Array[String] = ["Blue", "Yellow", "Green", "Red"]
@@ -12,6 +13,10 @@ const SAFE_AREA_MARGIN := 24.0
 @onready var nick_input: LineEdit = $MainContainer/MainMenu/Option1/NickInput
 @onready var address_input: LineEdit = $MainContainer/MainMenu/Option3/AddressInput
 @onready var main_container: VBoxContainer = $MainContainer
+@onready var host_button: Button = $MainContainer/MainMenu/Buttons/Host
+@onready var join_button: Button = $MainContainer/MainMenu/Buttons/Join
+@onready var cancel_join_button: Button = $MainContainer/MainMenu/Buttons/CancelJoin
+@onready var connection_status: Label = $MainContainer/MainMenu/ConnectionStatus
 
 
 func _ready() -> void:
@@ -38,6 +43,20 @@ func _on_join_pressed() -> void:
 
 func _on_quit_pressed():
 	quit_pressed.emit()
+
+
+func _on_cancel_join_pressed() -> void:
+	join_cancelled.emit()
+
+
+func show_connection_status(message: String, connecting := false) -> void:
+	connection_status.text = message
+	connection_status.visible = not message.is_empty()
+	host_button.disabled = connecting
+	join_button.disabled = connecting
+	address_input.editable = not connecting
+	cancel_join_button.visible = connecting
+	call_deferred("_update_responsive_layout")
 
 
 func show_menu():

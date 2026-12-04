@@ -2,19 +2,35 @@ extends Node
 
 signal player_connected(peer_id, player_info)
 signal server_disconnected
+signal join_progress(message: String)
+signal join_failed(message: String)
+signal join_succeeded
+
+enum JoinStage { IDLE, CONNECTING, REGISTERING }
 
 const SERVER_ADDRESS: String = "127.0.0.1"
 const SERVER_PORT: int = 8080
 const MAX_PLAYERS: int = 4
 const MAX_NICK_LENGTH := 24
 const MAX_ADDRESS_LENGTH := 253
+const JOIN_TIMEOUT_SECONDS := 15.0
 
 var players = {}
 var player_info = {"nick": "host", "skin": Character.SkinColor.BLUE}
 var _session_active := false
+var _join_stage := JoinStage.IDLE
+var _join_timer := Timer.new()
+var _host_packet_timer := Timer.new()
 
 
 func _ready() -> void:
+	_join_timer.one_shot = true
+	_join_timer.wait_time = JOIN_TIMEOUT_SECONDS
+	_join_timer.timeout.connect(_on_join_timeout)
+	add_child(_join_timer)
+	_host_packet_timer.wait_time = 0.5
+	_host_packet_timer.timeout.connect(_report_first_host_packet)
+	add_child(_host_packet_timer)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.peer_disconnected.connect(_on_player_disconnected)
@@ -31,6 +47,9 @@ func start_host(nickname: String, skin_color_str: String, dedicated := false):
 	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	multiplayer.multiplayer_peer = peer
 	_session_active = true
+	print("Multiplayer: host listening on UDP port %d." % peer.host.get_local_port())
+	if OS.is_debug_build():
+		_host_packet_timer.start()
 
 	player_info["nick"] = sanitize_nickname(nickname, "Host_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
@@ -58,9 +77,17 @@ func join_game(nickname: String, skin_color_str: String, address := SERVER_ADDRE
 
 	player_info["nick"] = sanitize_nickname(nickname, "Player_" + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
+	_join_stage = JoinStage.CONNECTING
+	_join_timer.start()
+	print("Multiplayer: connecting over UDP port %d." % port)
+	join_progress.emit("Connecting to host…")
 
 
 func _on_connected_ok():
+	_join_stage = JoinStage.REGISTERING
+	_join_timer.start()
+	print("Multiplayer: transport connected, waiting for player registration.")
+	join_progress.emit("Host reached. Joining the game…")
 	var peer_id = multiplayer.get_unique_id()
 	players[peer_id] = player_info
 	player_connected.emit(peer_id, player_info)
@@ -70,6 +97,7 @@ func _on_connected_ok():
 func _on_player_connected(id):
 	if not multiplayer.is_server():
 		return
+	print("Multiplayer: host accepted an ENet connection (peer %d)." % id)
 	for peer_id in players:
 		_sync_registered_player.rpc_id(id, peer_id, players[peer_id])
 
@@ -87,6 +115,7 @@ func _register_player(new_player_info):
 		return
 	var sanitized_info = sanitize_player_info(new_player_info, "Player_" + str(new_player_id))
 	players[new_player_id] = sanitized_info
+	print("Multiplayer: host registered player (peer %d)." % new_player_id)
 	player_connected.emit(new_player_id, sanitized_info)
 	_sync_registered_player.rpc(new_player_id, sanitized_info)
 
@@ -96,10 +125,13 @@ func _on_player_disconnected(id):
 
 
 func _on_connection_failed():
-	_finish_session()
+	_fail_join("Could not connect to the host.")
 
 
 func _on_server_disconnected():
+	if _join_stage != JoinStage.IDLE:
+		_fail_join("Host disconnected before you could enter.")
+		return
 	_finish_session()
 
 
@@ -113,10 +145,36 @@ func leave_game() -> void:
 func _finish_session() -> void:
 	var had_session := _session_active or multiplayer.multiplayer_peer != null or not players.is_empty()
 	_session_active = false
+	_join_timer.stop()
+	_host_packet_timer.stop()
+	_join_stage = JoinStage.IDLE
 	multiplayer.multiplayer_peer = null
 	players.clear()
 	if had_session:
 		server_disconnected.emit()
+
+
+func _report_first_host_packet() -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer == null or peer.host == null:
+		_host_packet_timer.stop()
+		return
+	if peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS) > 0:
+		print("Multiplayer: host received UDP traffic on the game socket.")
+		_host_packet_timer.stop()
+
+
+func _on_join_timeout() -> void:
+	if _join_stage == JoinStage.CONNECTING:
+		_fail_join("The host did not respond in time.")
+	elif _join_stage == JoinStage.REGISTERING:
+		_fail_join("The host connected, but did not register the player.")
+
+
+func _fail_join(message: String) -> void:
+	print("Multiplayer: ", message)
+	leave_game()
+	join_failed.emit(message)
 
 
 func skin_str_to_e(s):
@@ -137,6 +195,11 @@ func skin_str_to_e(s):
 func _sync_registered_player(peer_id: int, registered_player_info: Dictionary):
 	if multiplayer.is_server():
 		return
+	if _join_stage == JoinStage.REGISTERING and peer_id == multiplayer.get_unique_id():
+		_join_timer.stop()
+		_join_stage = JoinStage.IDLE
+		print("Multiplayer: player registered by the host.")
+		join_succeeded.emit()
 	if players.has(peer_id):
 		return
 	var sanitized_info = sanitize_player_info(registered_player_info, "Player_" + str(peer_id))

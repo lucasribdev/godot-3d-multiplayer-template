@@ -10,6 +10,7 @@ const MAX_NICKNAME_HEIGHT := 8.0
 var chat_visible := false
 var inventory_visible := false
 var player_list_visible := false
+var _join_pending := false
 
 var _player_nickname_heights: Dictionary = {}
 var _nickname_heights_requested := false
@@ -25,8 +26,6 @@ var _nickname_height_requesters: Dictionary = {}
 
 
 func _ready():
-	after_ready()
-
 	if (
 		auto_start_dedicated_on_headless
 		and DisplayServer.get_name() == "headless"
@@ -40,6 +39,7 @@ func _ready():
 
 	main_menu.host_pressed.connect(_on_host_pressed)
 	main_menu.join_pressed.connect(_on_join_pressed)
+	main_menu.join_cancelled.connect(_on_join_cancelled)
 	main_menu.quit_pressed.connect(_on_quit_pressed)
 	pause_menu.resume_pressed.connect(_on_pause_resume_pressed)
 	pause_menu.main_menu_pressed.connect(_on_pause_main_menu_pressed)
@@ -52,6 +52,9 @@ func _ready():
 		multiplayer_chat.message_sent.connect(_on_chat_message_sent)
 
 	Network.server_disconnected.connect(_on_server_disconnected)
+	Network.join_progress.connect(_on_join_progress)
+	Network.join_failed.connect(_on_join_failed)
+	Network.join_succeeded.connect(_on_join_succeeded)
 	Network.connect("player_connected", Callable(self, "_on_player_connected"))
 	multiplayer.peer_disconnected.connect(_remove_player)
 	_update_mouse_mode()
@@ -66,20 +69,6 @@ func _process(_delta: float) -> void:
 			_show_player_list()
 	elif player_list_visible:
 		_hide_player_list()
-
-
-func after_ready():
-	var ip_address: String
-	if OS.has_feature("windows"):
-		if OS.has_environment("COMPUTERNAME"):
-			ip_address = IP.resolve_hostname(str(OS.get_environment("COMPUTERNAME")), IP.TYPE_IPV4)
-	elif OS.has_feature("x11"):
-		if OS.has_environment("HOSTNAME"):
-			ip_address = IP.resolve_hostname(str(OS.get_environment("HOSTNAME")), IP.TYPE_IPV4)
-	elif OS.has_feature("OSX"):
-		if OS.has_environment("HOSTNAME"):
-			ip_address = IP.resolve_hostname(str(OS.get_environment("HOSTNAME")), IP.TYPE_IPV4)
-	main_menu.address_input.text = ip_address
 
 
 func _on_server_disconnected():
@@ -108,6 +97,8 @@ func _reset_session_ui() -> void:
 		inventory_ui.close_inventory()
 		inventory_ui.current_player = null
 	_hide_pause_menu(false)
+	_join_pending = false
+	main_menu.show_connection_status("")
 	main_menu.show_menu()
 	_update_mouse_mode()
 
@@ -128,23 +119,51 @@ func _on_player_connected(peer_id, player_info):
 func _on_host_pressed(nickname: String, skin: String):
 	var error = Network.start_host(nickname, skin)
 	if error:
-		push_warning("Failed to host game. Error: " + str(error))
+		var message := "Could not host on UDP %d: %s" % [Network.SERVER_PORT, error_string(error)]
+		print("Multiplayer: ", message)
+		main_menu.show_connection_status(message)
 		main_menu.show_menu()
 		_update_mouse_mode()
 		return
+	main_menu.show_connection_status("")
 	main_menu.hide_menu()
 	_update_mouse_mode()
 
 
 func _on_join_pressed(nickname: String, skin: String, address: String):
+	if _join_pending:
+		return
+	if address.strip_edges().is_empty() or Network.sanitize_address(address).is_empty():
+		main_menu.show_connection_status("Enter the host's IPv4 address or hostname, without a port.")
+		return
 	var error = Network.join_game(nickname, skin, address)
 	if error:
-		push_warning("Failed to join game. Error: " + str(error))
-		main_menu.show_menu()
-		_update_mouse_mode()
-		return
+		_on_join_failed("Could not start the connection: " + error_string(error))
+
+
+func _on_join_progress(message: String) -> void:
+	_join_pending = true
+	main_menu.show_connection_status(message, true)
+
+
+func _on_join_failed(message: String) -> void:
+	_join_pending = false
+	main_menu.show_connection_status(message)
+	main_menu.show_menu()
+	_update_mouse_mode()
+
+
+func _on_join_succeeded() -> void:
+	_join_pending = false
+	main_menu.show_connection_status("")
 	main_menu.hide_menu()
 	_update_mouse_mode()
+
+
+func _on_join_cancelled() -> void:
+	if _join_pending:
+		Network.leave_game()
+		_on_join_failed("Connection cancelled.")
 
 
 func _add_player(id: int, player_info: Dictionary) -> Character:
@@ -374,7 +393,7 @@ func _on_inventory_closed():
 
 
 func is_gameplay_input_blocked() -> bool:
-	return pause_menu.is_menu_visible()
+	return _join_pending or pause_menu.is_menu_visible()
 
 
 func is_camera_input_blocked() -> bool:
