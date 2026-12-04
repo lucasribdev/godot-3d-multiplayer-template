@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/vehicles/modular_wheel.tscn" id="1_wheel"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/roadtrip/roadtrip_roda.glb" id="2_visual"]
+
+[node name="RoadTripWheel" instance=ExtResource("1_wheel")]
+
+[node name="Tire" parent="." index="0"]
+visible = false
+
+[node name="Hub" parent="." index="1"]
+visible = false
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]

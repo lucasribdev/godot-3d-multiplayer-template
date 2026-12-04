@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://assets/environment/props/SM_WoodenCrate_01.glb" id="1_crate"]
+
 [sub_resource type="StandardMaterial3D" id="Material_Floor"]
 albedo_color = Color(0.35, 0.4, 0.3, 1)
 roughness = 0.93
@@ -277,6 +279,18 @@ size = Vector3(12.2, 0.4, 0.55)
 [sub_resource type="BoxShape3D" id="Shape_FinishBeam"]
 size = Vector3(12.2, 0.4, 0.55)
 
+[sub_resource type="BoxMesh" id="Mesh_PumpDisplay"]
+material = SubResource("Material_Asphalt")
+size = Vector3(0.035, 0.39, 0.53)
+
+[sub_resource type="BoxMesh" id="Mesh_GarageFascia"]
+material = SubResource("Material_Teal")
+size = Vector3(10.9, 0.38, 0.16)
+
+[sub_resource type="BoxMesh" id="Mesh_FinishReflector"]
+material = SubResource("Material_Amber")
+size = Vector3(0.15, 2.14, 0.045)
+
 [node name="RoadTripGeometry" type="Node3D"]
 
 [node name="Ground" type="Node3D" parent="."]
@@ -521,6 +535,14 @@ mesh = SubResource("Mesh_WorkshopBench")
 [node name="Collision" type="CollisionShape3D" parent="Garage/WorkshopBench"]
 shape = SubResource("Shape_WorkshopBench")
 
+[node name="WorkshopCrate" parent="Garage/WorkshopBench" instance=ExtResource("1_crate")]
+position = Vector3(-0.9, 0.51, 0)
+scale = Vector3(0.58, 0.58, 0.58)
+
+[node name="GarageFascia" type="MeshInstance3D" parent="Garage"]
+position = Vector3(0, 4.25, 3.35)
+mesh = SubResource("Mesh_GarageFascia")
+
 [node name="GarageName" type="Label3D" parent="Garage"]
 position = Vector3(0, 4.25, 3.5)
 billboard = 1
@@ -617,6 +639,18 @@ mesh = SubResource("Mesh_OldPump")
 
 [node name="Collision" type="CollisionShape3D" parent="Station/OldPump"]
 shape = SubResource("Shape_OldPump")
+
+[node name="PumpDisplay" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(-0.385, 0.30, 0)
+mesh = SubResource("Mesh_PumpDisplay")
+
+[node name="WheelRackLabel" type="Label3D" parent="Station"]
+position = Vector3(10, 1.30, 59.1)
+billboard = 1
+outline_size = 9
+font_size = 32
+pixel_size = 0.01
+text = "RODAS · ADERENTE / LISA"
 
 [node name="ParkingWest" type="MeshInstance3D" parent="Station"]
 position = Vector3(4.05, 0.039, 53.8)
@@ -731,6 +765,14 @@ mesh = SubResource("Mesh_FinishBeam")
 
 [node name="Collision" type="CollisionShape3D" parent="Arrival/FinishBeam"]
 shape = SubResource("Shape_FinishBeam")
+
+[node name="FinishReflectorWest" type="MeshInstance3D" parent="Arrival/FinishPostWest"]
+position = Vector3(0, -0.57, -0.32)
+mesh = SubResource("Mesh_FinishReflector")
+
+[node name="FinishReflectorEast" type="MeshInstance3D" parent="Arrival/FinishPostEast"]
+position = Vector3(0, -0.57, -0.32)
+mesh = SubResource("Mesh_FinishReflector")
 
 [node name="FinishName" type="Label3D" parent="Arrival"]
 position = Vector3(0, 4, 158.95)
