@@ -43,7 +43,8 @@ func _run() -> void:
 		_level.main_menu.hide_menu()
 		passed = await _client()
 	if passed:
-		Network.leave_game()
+		if _role == _carrier:
+			Network.leave_game()
 		_tree.quit(0)
 
 
@@ -60,11 +61,14 @@ func _server() -> bool:
 		return false
 	if not await _server_recovery() or not await _server_empty_and_restart():
 		return false
+	if not await _wait(_yard.seats.is_parked, "parked before closing the session"):
+		return false
 	_mark("done")
-	if not await _wait_flags([_driver + "-done"], "driver finished"):
+	var acknowledgments := [_driver + "-done", "late-done"] if _playable else [_driver + "-done"]
+	if not await _wait_flags(acknowledgments, "surviving clients finished"):
 		return false
-	if _playable and not await _wait_flags(["late-done"], "late client finished"):
-		return false
+	Network.leave_game()
+	_mark("host-closed")
 	print("SMOKE m2-fuel-coop-passed")
 	return true
 
@@ -308,9 +312,8 @@ func _drive() -> bool:
 		return false
 	if not await _wait_flags(["done"], "host confirmed resumed propulsion"):
 		return false
-	Input.action_release("move_forward")
 	_mark(_role + "-done")
-	return true
+	return await _wait_flags(["host-closed"], "host closed before surviving driver exits")
 
 
 func _first_drive() -> bool:
@@ -362,7 +365,10 @@ func _fill_and_resume() -> bool:
 	if not await _remount_and_enter():
 		return false
 	Input.action_press("move_forward")
-	return await _wait_flags(["resumed"], "remote command drove with fuel and R1")
+	var resumed := await _wait_flags(["resumed"], "remote command drove with fuel and R1")
+	Input.action_release("move_forward")
+	Input.action_press("jump")
+	return resumed
 
 
 func _remount_and_enter() -> bool:
@@ -391,7 +397,7 @@ func _late() -> bool:
 	if not await _wait_flags(["done"], "session completed"):
 		return false
 	_mark("late-done")
-	return true
+	return await _wait_flags(["host-closed"], "host closed before late client exits")
 
 
 func _report_full() -> bool:
