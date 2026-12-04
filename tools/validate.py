@@ -188,7 +188,7 @@ def vehicle_session(engine, logs, control, env, scenario):
             wait_flag("try-fifth")
             start("fifth")
 
-        deadline = time.monotonic() + 48
+        deadline = time.monotonic() + (60 if scenario == "road_duo" else 48)
         for worker, log in processes.values():
             status = worker.wait(timeout=max(0.1, deadline - time.monotonic()))
             engine_errors(log)

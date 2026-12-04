@@ -122,6 +122,12 @@ func _client() -> bool:
 
 
 func _drive_together() -> bool:
+	var wheel: Node3D = _yard._parts[TIRE_ID]
+	if (
+		not await _wait_for_interaction_pose(wheel, "garage-wheel")
+		or not await _wait_for_interaction_pose(_yard.socket, "wheel-socket")
+	):
+		return false
 	if not await _wait(
 		func(): return _seats.vehicle.required_wheel_installed and _seats.occupant(1) > 1,
 		"remote wheel installation and boarding",
@@ -130,6 +136,14 @@ func _drive_together() -> bool:
 	if not await _board(0) or not await _drive_leg(_route_points(["Approach"]).slice(0, 4), 7.0):
 		return false
 	_mark("duo-station")
+	if not await _wait_for_interaction_pose(_yard.can, "station-can"):
+		return false
+	if not await _wait_for_interaction_pose(_yard.filler, "fuel-filler"):
+		return false
+	return await _finish_together()
+
+
+func _finish_together() -> bool:
 	if not await _wait(func(): return _yard.refueled and _flag("duo-boarded"), "client refueled and reboarded"):
 		return false
 	if not await _drive_leg(_route_points(["Dirt", "Arrival"]), 7.0):
@@ -156,12 +170,16 @@ func _service_as_client() -> bool:
 
 
 func _install_from_client() -> bool:
+	if not await _wait(func(): return _yard.fuel_state_ready() and _yard._has_snapshot, "initial yard state"):
+		return false
 	var wheel: Node3D = _yard._parts[TIRE_ID]
-	await _move_client_to(wheel.global_position + Vector3(-0.9, -0.33, 0))
+	if not await _move_client_to(wheel.global_position + Vector3(-0.9, -0.33, 0), "garage-wheel"):
+		return false
 	_yard._submit_action(Yard.Action.PICK_UP, TIRE_ID)
 	if not await _wait(func(): return _yard._held(_local_peer) != null, "wheel pickup replicated"):
 		return false
-	await _move_client_to(_yard.socket.global_position + Vector3(-0.9, -0.25, 0))
+	if not await _move_client_to(_yard.socket.global_position + Vector3(-0.9, -0.25, 0), "wheel-socket"):
+		return false
 	_yard._submit_action(Yard.Action.INSTALL, TIRE_ID)
 	return await _wait(func(): return _seats.vehicle.required_wheel_installed, "wheel mount replicated")
 
@@ -169,19 +187,38 @@ func _install_from_client() -> bool:
 func _refuel_from_client() -> bool:
 	if not await _exit():
 		return false
-	await _move_client_to(_yard.can.global_position + Vector3(-0.8, 0.0, 0))
+	if not await _move_client_to(_yard.can.global_position + Vector3(-0.8, 0.0, 0), "station-can"):
+		return false
 	_yard._submit_can_action(Yard.CanAction.PICK_UP)
 	if not await _wait(func(): return _yard.can.holder_peer == _local_peer, "fuel can pickup replicated"):
 		return false
-	await _move_client_to(_yard.filler.global_position + Vector3(-0.9, -0.25, 0))
+	if not await _move_client_to(_yard.filler.global_position + Vector3(-0.9, -0.25, 0), "fuel-filler"):
+		return false
 	_yard._submit_can_action(Yard.CanAction.REFUEL)
 	return await _wait(func(): return _yard.refueled, "fuel transfer replicated")
 
 
-func _move_client_to(point: Vector3) -> void:
+func _move_client_to(point: Vector3, phase: String) -> bool:
 	var player := _seats.players.get_node(str(_local_peer)) as Character
 	player.global_position = point
-	await _tree.create_timer(0.28).timeout
+	_mark("moved-" + phase)
+	return await _wait(func(): return _flag("in-reach-" + phase), "host saw client near " + phase)
+
+
+func _wait_for_interaction_pose(target: Node3D, phase: String) -> bool:
+	await _tree.physics_frame
+	var ready := func() -> bool:
+		if not _flag("moved-" + phase) or not _seats.is_parked():
+			return false
+		for peer in multiplayer.get_peers():
+			var player := _yard._actor(peer)
+			if player != null and not player.is_in_vehicle and _yard._in_reach(player, target.global_position):
+				return true
+		return false
+	if not await _wait(ready, "parked car and remote player within reach of " + phase, 10000):
+		return false
+	_mark("in-reach-" + phase)
+	return true
 
 
 func _route_points(legs: Array[String]) -> Array[Vector3]:
