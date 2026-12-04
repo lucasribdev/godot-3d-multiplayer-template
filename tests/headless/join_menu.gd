@@ -56,6 +56,30 @@ func _run() -> void:
 	):
 		return
 	print("PASS Join retry and cancel")
+	silent_host.close()
+	await _probe_host(menu)
+
+
+func _probe_host(menu: MainMenuUI) -> void:
+	menu.host_button.pressed.emit()
+	var network := root.get_node("Network")
+	var timer: Timer = network._host_packet_timer
+	if not _check(not menu.is_menu_visible() and not timer.is_stopped(), "host is listening"):
+		return
+
+	var sender := PacketPeerUDP.new()
+	if not _check(
+		sender.connect_to_host("127.0.0.1", 8080) == OK and sender.put_packet("diagnostic".to_utf8_buffer()) == OK,
+		"raw UDP datagram sent to the host",
+	):
+		return
+	await create_timer(1.0).timeout
+	if not _check(
+		timer.is_stopped() and root.multiplayer.get_peers().is_empty(), "UDP arrival detected before ENet join"
+	):
+		return
+	network.leave_game()
+	print("PASS Host detects traffic independently of player registration")
 	quit()
 
 
