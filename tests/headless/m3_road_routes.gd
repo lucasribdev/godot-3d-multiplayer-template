@@ -1,0 +1,213 @@
+extends Node
+
+const ARENA := "res://scenes/level/level.tscn"
+const COURSE := "res://scenes/level/first_road_trip.tscn"
+const Yard := preload("res://scripts/vehicles/fuel_yard.gd")
+const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
+const TIRE_ID := &"yard_wheel_01"
+const TARGET_SPEED := 5.1
+
+var _level: Node3D
+var _yard: Yard
+var _seats: VehicleSeats
+var _road: Node3D
+var _player: Character
+var _network: Node
+
+@onready var _tree := get_tree()
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_tree.current_scene = null
+	_network = _tree.root.get_node("Network")
+	var result := _tree.change_scene_to_file(ARENA)
+	if not _check(result == OK, "open original arena"):
+		return
+	await _tree.scene_changed
+	_network.leave_game()
+	_tree.current_scene.main_menu.scenario_button.pressed.emit()
+	await _tree.scene_changed
+	if not _check(_tree.current_scene.scene_file_path == COURSE, "arena menu opens the road trip"):
+		return
+	if not await _drive_route("Asphalt"):
+		return
+	_network.leave_game()
+	await _tree.process_frame
+	if not await _drive_route("Dirt"):
+		return
+	_network.leave_game()
+	await _tree.process_frame
+	_tree.current_scene.main_menu.scenario_button.pressed.emit()
+	await _tree.scene_changed
+	if _check(_tree.current_scene.scene_file_path == ARENA, "road trip menu returns to the original arena"):
+		print("PASS M3 both road routes and bidirectional scene selection")
+		_tree.quit(0)
+
+
+func _start_trip() -> bool:
+	_level = _tree.current_scene
+	_yard = _level.get_node("WheelYard")
+	_seats = _yard.seats
+	_road = _level.get_node("Environment/RoadTrip")
+	_level.main_menu.nick_input.text = "TripTester"
+	_level.main_menu.host_button.pressed.emit()
+	_player = _seats.players.get_node_or_null("1")
+	if not _check(
+		_player != null and _seats.anchors.size() == 4 and _yard.can.global_position.z > 53.0,
+		"playable local host, four seats and station resource",
+	):
+		return false
+	if not await _parked():
+		return false
+	var wheel: Node3D = _yard._parts[TIRE_ID]
+	_player.global_position = wheel.global_position + Vector3(-1.1, -0.36, 0)
+	if not _check(
+		_yard.apply_action(_player, Yard.Action.PICK_UP, TIRE_ID) == Yard.Result.OK, "pick up the garage wheel"
+	):
+		return false
+	_player.global_position = _seats.vehicle.to_global(Vector3(-1.75, -0.34, 1.12))
+	if not _check(
+		_yard.apply_action(_player, Yard.Action.INSTALL, TIRE_ID) == Yard.Result.OK, "install R1 before the trip"
+	):
+		return false
+	return await _board_driver()
+
+
+func _board_driver() -> bool:
+	_player.global_position = _seats.vehicle.to_global(Vector3(1.65, -0.34, 0.65))
+	_seats.request_entry(VehicleSeats.DRIVER)
+	for _tick in 60:
+		if _seats.occupant(VehicleSeats.DRIVER) == 1:
+			return true
+		await _tree.physics_frame
+	return _check(false, "driver seat available")
+
+
+func _drive_route(branch: String) -> bool:
+	if not await _start_trip() or not _check_layout():
+		return false
+	var car := _seats.vehicle
+	var route := _waypoints(branch)
+	var epoch: int = _seats._drive._pose_epoch
+	var index := 0
+	var length := 0.0
+	var previous := car.global_position
+	for _tick in 3600:
+		var position := car.global_position
+		length += position.distance_to(previous)
+		previous = position
+		var offset := route[index] - position
+		offset.y = 0
+		if offset.length() < 2.0:
+			index += 1
+			if index == route.size():
+				_release_drive()
+				return await _finish(branch, length, epoch)
+		if not _check(
+			(
+				_seats._drive._pose_epoch == epoch
+				and car.global_basis.y.dot(Vector3.UP) > 0.82
+				and car.fuel_tank.level_liters > 0.0
+			),
+			"trip within recovery area, upright and powered on " + branch,
+		):
+			return false
+		_steer_toward(car, route[index])
+		await _tree.physics_frame
+	return _check(false, "%s stalled at waypoint %d by %s" % [branch, index, car.global_position])
+
+
+func _steer_toward(car: Vehicle, target: Vector3) -> void:
+	var local := car.to_local(Vector3(target.x, car.global_position.y, target.z))
+	var steer := clampf(-atan2(local.x, local.z) * 2.8, -1.0, 1.0)
+	var speed := car.linear_velocity.dot(car.global_basis.z)
+	Input.action_press("move_forward", clampf((TARGET_SPEED - speed) * 0.8, 0.0, 1.0))
+	Input.action_press("move_left", maxf(-steer, 0.0))
+	Input.action_press("move_right", maxf(steer, 0.0))
+
+
+func _release_drive() -> void:
+	for action in ["move_forward", "move_left", "move_right"]:
+		Input.action_release(action)
+
+
+func _finish(branch: String, length: float, epoch: int) -> bool:
+	Input.action_press("jump")
+	if not await _parked():
+		Input.action_release("jump")
+		return false
+	Input.action_release("jump")
+	var car := _seats.vehicle
+	var parking_valid := absf(car.global_position.x) < 3.5 and car.global_position.z >= 159.5
+	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "park at the common finish without recovery"):
+		return false
+	_seats.request_exit()
+	for _step in 60:
+		if not _player.is_in_vehicle:
+			print(
+				(
+					"PASS %s | %.1f m driven | finish %s | %.3f L | safe exit"
+					% [branch, length, car.global_position, car.fuel_tank.level_liters]
+				)
+			)
+			return true
+		await _tree.physics_frame
+	return _check(false, "safe exit available at the common finish")
+
+
+func _parked() -> bool:
+	for _tick in 180:
+		if _seats.is_parked():
+			return true
+		await _tree.physics_frame
+	return _check(false, "car did not park")
+
+
+func _waypoints(branch: String) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for name in ["Approach", branch, "Arrival"]:
+		for point: Marker3D in _road.get_node("Routes/" + name).get_children():
+			result.append(point.global_position)
+	return result
+
+
+func _check_layout() -> bool:
+	var asphalt := _road.get_node("Surfaces/LongAsphalt") as CSGPolygon3D
+	var dirt := _road.get_node("Surfaces/ShortDirt") as CSGPolygon3D
+	if not _check(
+		not asphalt.get_meshes().is_empty() and not dirt.get_meshes().is_empty() and asphalt.material != dirt.material,
+		"distinct asphalt and dirt mesh materials",
+	):
+		return false
+	var roadbed := _road.get_node("Ground/Roadbed")
+	# A diagonal arena wall originally occupied this coordinate.
+	var old_wall := _ray(Vector3(16, 6, 16), Vector3(16, -2, 16))
+	var garage := _ray(Vector3(0, 6, -3), Vector3(0, 3, -3))
+	var pump := _ray(Vector3(10.6, 2.6, 55.4), Vector3(10.6, 0.2, 55.4))
+	var median := _ray(Vector3(6, 4, 105), Vector3(6, -1, 105))
+	var boundary := _ray(Vector3(-36, 0.5, 106), Vector3(-39, 0.5, 106))
+	return _check(
+		(
+			old_wall.get("collider") == roadbed
+			and garage.get("collider") == _road.get_node("Garage/GarageRoof")
+			and pump.get("collider") == _road.get_node("Station/OldPump")
+			and median.get("collider") == _road.get_node("Median/MedianCore")
+			and boundary.get("collider") == _road.get_node("Ground/WestLimit")
+		),
+		"continuous roadbed and solid garage, pump, median and boundary",
+	)
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return _road.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 2))
+
+
+func _check(ok: bool, label: String) -> bool:
+	if not ok:
+		push_error("M3 roads: " + label)
+		_tree.quit(1)
+	return ok

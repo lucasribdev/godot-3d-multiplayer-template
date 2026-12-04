@@ -6,6 +6,10 @@ const MAX_NICKNAME_HEIGHT := 8.0
 
 @export var player_scene: PackedScene
 @export var auto_start_dedicated_on_headless := true
+@export_file("*.tscn") var alternate_scene: String
+@export var alternate_scene_label: String
+@export var spawn_center: Marker3D
+@export var spawn_radius := 10.0
 
 var chat_visible := false
 var inventory_visible := false
@@ -41,6 +45,9 @@ func _ready():
 	main_menu.join_pressed.connect(_on_join_pressed)
 	main_menu.join_cancelled.connect(_on_join_cancelled)
 	main_menu.quit_pressed.connect(_on_quit_pressed)
+	main_menu.scenario_button.visible = not alternate_scene.is_empty()
+	main_menu.scenario_button.text = alternate_scene_label
+	main_menu.scenario_button.pressed.connect(_open_alternate_scene)
 	pause_menu.resume_pressed.connect(_on_pause_resume_pressed)
 	pause_menu.main_menu_pressed.connect(_on_pause_main_menu_pressed)
 	pause_menu.quit_pressed.connect(_on_pause_quit_pressed)
@@ -116,6 +123,14 @@ func _on_player_connected(peer_id, player_info):
 	_refresh_player_list()
 
 
+func _open_alternate_scene() -> void:
+	if alternate_scene.is_empty() or multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		return
+	var result := get_tree().change_scene_to_file(alternate_scene)
+	if result != OK:
+		main_menu.show_connection_status("Could not open the scenario: " + error_string(result))
+
+
 func _on_host_pressed(nickname: String, skin: String):
 	var error = Network.start_host(nickname, skin)
 	if error:
@@ -187,8 +202,11 @@ func _add_player(id: int, player_info: Dictionary) -> Character:
 
 func get_spawn_point(id: int) -> Vector3:
 	var spawn_angle := fmod(float(id) * 2.399963229728653, 2.0 * PI)
-	var spawn_point := Vector2.from_angle(spawn_angle) * 10
-	return Vector3(spawn_point.x, 0, spawn_point.y)
+	var spawn_point := Vector2.from_angle(spawn_angle) * spawn_radius
+	var offset := Vector3(spawn_point.x, 0, spawn_point.y)
+	if spawn_center != null:
+		return players_container.to_local(spawn_center.to_global(offset))
+	return offset
 
 
 func _remove_player(id):
