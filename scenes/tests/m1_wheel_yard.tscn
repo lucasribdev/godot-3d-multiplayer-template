@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/level/level.tscn" id="1_level"]
+[ext_resource type="Script" path="res://scripts/vehicles/wheel_yard.gd" id="2_yard"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/modular_wheel.tscn" id="3_wheel"]
+
+[sub_resource type="StandardMaterial3D" id="Material_battery"]
+albedo_color = Color(0.18, 0.32, 0.22, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="Mesh_battery"]
+material = SubResource("Material_battery")
+size = Vector3(0.68, 0.24, 0.38)
+
+[node name="Level" instance=ExtResource("1_level")]
+auto_start_dedicated_on_headless = false
+
+[node name="FixedBattery" type="MeshInstance3D" parent="Environment/Vehicle"]
+position = Vector3(0, 0.60, -1.18)
+mesh = SubResource("Mesh_battery")
+
+[node name="SocketLabel" type="Label3D" parent="Environment/Vehicle"]
+position = Vector3(-1.10, 0.80, 1.12)
+billboard = 1
+modulate = Color(0.63, 0.98, 1, 1)
+outline_size = 8
+font_size = 36
+text = "R1 · roda compatível"
+
+[node name="WheelYard" type="Node3D" parent="." node_paths=PackedStringArray("seats", "socket", "slot_label")]
+process_physics_priority = -5
+script = ExtResource("2_yard")
+seats = NodePath("../VehicleSeats")
+socket = NodePath("../Environment/Vehicle/FrontRight")
+slot_label = NodePath("../Environment/Vehicle/SocketLabel")
+
+[node name="Parts" type="Node3D" parent="WheelYard"]
+
+[node name="LooseWheel" parent="WheelYard/Parts" instance=ExtResource("3_wheel")]
+position = Vector3(-3.25, 2.6843, 1.55)
+piece_id = &"yard_wheel_01"
+
+[node name="WheelHUD" type="CanvasLayer" parent="WheelYard"]
+
+[node name="Status" type="Label" parent="WheelYard/WheelHUD"]
+visible = false
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -118.0
+offset_bottom = -58.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+horizontal_alignment = 1
+vertical_alignment = 2
+
+[editable path="Environment/Vehicle"]

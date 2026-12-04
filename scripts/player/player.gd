@@ -98,6 +98,7 @@ var _on_foot_position := Vector3.ZERO
 
 @onready var nickname: Label3D = $PlayerNick/Nickname
 @onready var walking_shape: CollisionShape3D = $CollisionShape3D
+@onready var part_grip: Marker3D = $GodotRobot3D/RobotArmature/Skeleton3D/RightHandAttach/PartGrip
 @onready var _camera_arm: SpringArm3D = $SpringArmOffset/SpringArm3D
 
 @onready var _bottom_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/Bottom")

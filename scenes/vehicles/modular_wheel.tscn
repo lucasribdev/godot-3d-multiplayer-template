@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/modular_wheel.gd" id="1_wheel"]
+
+[sub_resource type="StandardMaterial3D" id="Material_tire"]
+albedo_color = Color(0.065, 0.075, 0.09, 1)
+roughness = 0.92
+
+[sub_resource type="CylinderMesh" id="Mesh_tire"]
+material = SubResource("Material_tire")
+top_radius = 0.39
+bottom_radius = 0.39
+height = 0.32
+radial_segments = 20
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Material_hub"]
+albedo_color = Color(0.2, 0.78, 0.8, 1)
+roughness = 0.58
+
+[sub_resource type="CylinderMesh" id="Mesh_hub"]
+material = SubResource("Material_hub")
+top_radius = 0.21
+bottom_radius = 0.21
+height = 0.345
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderShape3D" id="Shape_tire"]
+height = 0.345
+radius = 0.39
+
+[node name="ModularWheel" type="StaticBody3D"]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_wheel")
+
+[node name="Tire" type="MeshInstance3D" parent="."]
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("Mesh_tire")
+
+[node name="Hub" type="MeshInstance3D" parent="."]
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("Mesh_hub")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+rotation_degrees = Vector3(0, 0, 90)
+shape = SubResource("Shape_tire")

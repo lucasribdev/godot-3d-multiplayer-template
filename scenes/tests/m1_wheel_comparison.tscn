@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/tests/m1_wheel_yard.tscn" id="1_yard"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/modular_wheel_slick.tscn" id="2_slick"]
+
+[sub_resource type="StandardMaterial3D" id="Material_patch"]
+albedo_color = Color(0.31, 0.36, 0.41, 1)
+roughness = 0.92
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_patch"]
+friction = 0.8
+rough = true
+
+[sub_resource type="BoxMesh" id="Mesh_patch"]
+material = SubResource("Material_patch")
+size = Vector3(24, 0.045, 23)
+
+[sub_resource type="BoxShape3D" id="Shape_patch"]
+size = Vector3(24, 0.045, 23)
+
+[sub_resource type="StandardMaterial3D" id="Material_mark"]
+albedo_color = Color(0.66, 0.93, 0.98, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_mark"]
+material = SubResource("Material_mark")
+size = Vector3(19, 0.012, 0.17)
+
+[node name="Level" instance=ExtResource("1_yard")]
+
+[node name="SlickWheel" parent="WheelYard/Parts" instance=ExtResource("2_slick")]
+position = Vector3(-3.25, 2.6843, -0.52)
+piece_id = &"yard_wheel_02"
+
+[node name="ComparisonPatch" type="StaticBody3D" parent="."]
+position = Vector3(0, 2.256, 18.5)
+collision_layer = 2
+collision_mask = 0
+physics_material_override = SubResource("PhysicsMaterial_patch")
+
+[node name="Surface" type="MeshInstance3D" parent="ComparisonPatch"]
+mesh = SubResource("Mesh_patch")
+
+[node name="Shape" type="CollisionShape3D" parent="ComparisonPatch"]
+shape = SubResource("Shape_patch")
+
+[node name="FinishMark" type="MeshInstance3D" parent="ComparisonPatch"]
+position = Vector3(2, 0.032, -3.0)
+mesh = SubResource("Mesh_mark")
