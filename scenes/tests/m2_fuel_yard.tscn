@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/tests/m1_wheel_yard.tscn" id="1_yard"]
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_fuel_tank.gd" id="2_tank"]
+[ext_resource type="Script" path="res://scripts/vehicles/fuel_yard_hud.gd" id="3_hud"]
+
+[ext_resource type="Script" path="res://scripts/vehicles/fuel_yard.gd" id="4_fuel_yard"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/fuel_can.tscn" id="5_can"]
+
+[node name="Level" instance=ExtResource("1_yard")]
+
+[node name="FuelTank" type="Node" parent="Environment/Vehicle"]
+script = ExtResource("2_tank")
+capacity_liters = 0.5
+initial_liters = 0.36
+full_load_liters_per_second = 0.12
+
+[node name="FuelFiller" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(-0.88, 0.43, -0.98)
+
+[node name="Label" type="Label3D" parent="Environment/Vehicle/FuelFiller"]
+position = Vector3(-0.19, 0.21, 0)
+billboard = 1
+modulate = Color(1, 0.8, 0.52, 1)
+outline_size = 8
+text = "Bocal · B"
+
+[node name="WheelYard" parent="." node_paths=PackedStringArray("filler")]
+script = ExtResource("4_fuel_yard")
+filler = NodePath("../Environment/Vehicle/FuelFiller")
+
+[node name="FuelCan" parent="WheelYard" instance=ExtResource("5_can")]
+position = Vector3(3.15, 2.4343, -1.4)
+
+[node name="FuelHUD" type="CanvasLayer" parent="."]
+
+[node name="Status" type="Label" parent="FuelHUD" node_paths=PackedStringArray("seats", "yard")]
+visible = false
+anchor_right = 1.0
+offset_top = 65.0
+offset_bottom = 135.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+horizontal_alignment = 1
+script = ExtResource("3_hud")
+seats = NodePath("../../VehicleSeats")
+yard = NodePath("../../WheelYard")

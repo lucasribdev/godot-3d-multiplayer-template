@@ -16,6 +16,7 @@ enum Result {
 	STALE
 }
 
+const Carryable := preload("res://scripts/vehicles/yard_carryable.gd")
 const Wheel := preload("res://scripts/vehicles/modular_wheel.gd")
 const REACH := 2.0
 const SLOT_FIT := &"m0_wheel"
@@ -30,7 +31,7 @@ const MESSAGES := {
 	Result.UNKNOWN_PART: "Nenhuma roda disponível.",
 	Result.OUT_OF_REACH: "Aproxime-se da roda ou do encaixe.",
 	Result.WRONG_STATE: "A roda não está no local exigido pela ação.",
-	Result.HAND_FULL: "Solte a roda que está na mão.",
+	Result.HAND_FULL: "Solte o que está na mão.",
 	Result.WRONG_FIT: "A peça é incompatível com o encaixe R1.",
 	Result.OCCUPIED: "O encaixe R1 já está ocupado.",
 	Result.NO_DROP: "Não há espaço livre para soltar a roda.",
@@ -47,7 +48,7 @@ var _pending_actions: Array[Dictionary] = []
 var _version := 0
 var _has_snapshot := false
 var _part_versions: Dictionary[StringName, int] = {}
-var _drop_reservations: Dictionary[Wheel, Vector3] = {}
+var _drop_reservations: Dictionary[Carryable, Vector3] = {}
 var _notice := ""
 var _notice_until := 0
 var _default_grip: float
@@ -70,6 +71,18 @@ func _ready() -> void:
 
 ## The local input and the network request share this host-side transition on a physics tick.
 func apply_action(actor: Character, action: Action, piece_id: StringName) -> Result:
+	var allowed := _check_actor(actor)
+	if allowed != Result.OK:
+		return allowed
+	if not seats.is_parked():
+		return Result.MOVING
+	var piece: Wheel = _parts.get(piece_id)
+	if not is_instance_valid(piece):
+		return Result.UNKNOWN_PART
+	return _transition(actor, action, piece)
+
+
+func _check_actor(actor: Character) -> Result:
 	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return Result.HOST_ONLY
 	if (
@@ -79,12 +92,7 @@ func apply_action(actor: Character, action: Action, piece_id: StringName) -> Res
 		or actor.is_in_vehicle
 	):
 		return Result.ON_FOOT
-	if not seats.is_parked():
-		return Result.MOVING
-	var piece: Wheel = _parts.get(piece_id)
-	if not is_instance_valid(piece):
-		return Result.UNKNOWN_PART
-	return _transition(actor, action, piece)
+	return Result.OK
 
 
 func _transition(actor: Character, action: Action, piece: Wheel) -> Result:
@@ -120,10 +128,10 @@ func _check_action(actor: Character, peer: int, action: Action, piece: Wheel) ->
 	return Result.WRONG_STATE
 
 
-func _check_pickup(actor: Character, peer: int, piece: Wheel) -> Result:
+func _check_pickup(actor: Character, peer: int, piece: Carryable) -> Result:
 	if piece.location != Wheel.Location.GROUND:
 		return Result.WRONG_STATE
-	if _held(peer) != null:
+	if _hand_full(peer):
 		return Result.HAND_FULL
 	return Result.OK if _in_reach(actor, piece.global_position) else Result.OUT_OF_REACH
 
@@ -137,7 +145,7 @@ func _check_socket(peer: int, action: Action, piece: Wheel) -> Result:
 		return Result.OK if _installed() == null else Result.OCCUPIED
 	if piece.location != Wheel.Location.INSTALLED:
 		return Result.WRONG_STATE
-	return Result.OK if _held(peer) == null else Result.HAND_FULL
+	return Result.HAND_FULL if _hand_full(peer) else Result.OK
 
 
 func _register(piece: Wheel) -> bool:
@@ -153,6 +161,10 @@ func _register(piece: Wheel) -> bool:
 	_parts[piece.piece_id] = piece
 	_part_versions[piece.piece_id] = 0
 	return true
+
+
+func _hand_full(peer: int) -> bool:
+	return _held(peer) != null
 
 
 func _held(peer: int) -> Wheel:
@@ -178,7 +190,7 @@ func _grip_pose(actor: Character) -> Transform3D:
 	return Transform3D(actor._body.global_basis.orthonormalized(), actor.part_grip.global_position)
 
 
-func _drop_pose(actor: Character, piece: Wheel) -> Transform3D:
+func _drop_pose(actor: Character, piece: Carryable) -> Transform3D:
 	var facing := actor._body.global_basis.orthonormalized()
 	for direction: Vector3 in [-facing.z, facing.x, -facing.x, facing.z]:
 		var target := actor.global_position + direction * DROP_OFFSET
@@ -188,45 +200,44 @@ func _drop_pose(actor: Character, piece: Wheel) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, Vector3.INF)
 
 
-func _ground_pose(piece: Wheel, target: Vector3, orientation: Basis, mask := 7) -> Transform3D:
+func _ground_pose(piece: Carryable, target: Vector3, orientation: Basis, mask := 7) -> Transform3D:
 	var space := get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(target + Vector3.UP, target - Vector3.UP * 1.25, WORLD_LAYER)
 	var floor_hit := space.intersect_ray(ray)
 	var invalid := Transform3D(Basis.IDENTITY, Vector3.INF)
 	if floor_hit.is_empty() or floor_hit.normal.dot(Vector3.UP) < 0.7:
 		return invalid
-	var tire := piece.wheel_shape.shape as CylinderShape3D
-	var point: Vector3 = floor_hit.position + Vector3.UP * (tire.radius + 0.04)
+	var point: Vector3 = floor_hit.position + Vector3.UP * (piece.ground_extents().y + 0.04)
 	if _reserved(piece, point):
 		return invalid
 	var pose := Transform3D(orientation, point)
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = tire
-	query.transform = pose * piece.wheel_shape.transform
+	query.shape = piece.carry_shape.shape
+	query.transform = pose * piece.carry_shape.transform
 	query.collision_mask = mask
 	query.exclude = [piece.get_rid()]
 	return pose if space.intersect_shape(query, 1).is_empty() else invalid
 
 
-func _reserved(piece: Wheel, point: Vector3) -> bool:
-	# Physics may still see the old layers/poses of pieces placed this tick.
-	# Bound each upright wheel's footprint by a circle so the check is yaw independent.
-	var tire := piece.wheel_shape.shape as CylinderShape3D
-	var radius := Vector2(tire.radius, tire.height * 0.5).length()
+func _reserved(piece: Carryable, point: Vector3) -> bool:
+	# Physics may still see the old layers and poses of pieces placed this tick.
+	var extents := piece.ground_extents()
 	for other in _drop_reservations:
 		if other == piece:
 			continue
-		var shape := other.wheel_shape.shape as CylinderShape3D
+		var other_extents := other.ground_extents()
 		var offset := point - _drop_reservations[other]
-		var gap := radius + Vector2(shape.radius, shape.height * 0.5).length()
-		if absf(offset.y) < tire.radius + shape.radius and Vector2(offset.x, offset.z).length() < gap:
+		if (
+			absf(offset.y) < extents.y + other_extents.y
+			and Vector2(offset.x, offset.z).length() < extents.x + other_extents.x
+		):
 			return true
 	return false
 
 
-func _place_on_ground(piece: Wheel, pose: Transform3D) -> void:
+func _place_on_ground(piece: Carryable, pose: Transform3D) -> void:
 	_drop_reservations[piece] = pose.origin
-	piece.place(Wheel.Location.GROUND, pose)
+	piece.place(Carryable.Location.GROUND, pose)
 
 
 func _recover_holders() -> void:
@@ -283,9 +294,13 @@ func _actor(peer: int) -> Character:
 	return seats.players.get_node_or_null(str(peer)) as Character
 
 
+func _accepts_key(key: Key) -> bool:
+	return key == KEY_R or key == KEY_X
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo or key.physical_keycode not in [KEY_R, KEY_X]:
+	if key == null or not key.pressed or key.echo or not _accepts_key(key.physical_keycode):
 		return
 	if not multiplayer.has_multiplayer_peer():
 		return

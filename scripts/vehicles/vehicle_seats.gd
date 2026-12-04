@@ -99,6 +99,8 @@ func reset_session() -> void:
 	_overturned_for = 0.0
 	_exit_reservations.clear()
 	_drive.reset_session()
+	if vehicle.fuel_tank != null:
+		vehicle.fuel_tank.reset_level()
 	vehicle.set_drive_command(0.0, 1.0, 0.0)
 	vehicle.linear_velocity = Vector3.ZERO
 	vehicle.angular_velocity = Vector3.ZERO

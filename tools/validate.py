@@ -228,11 +228,16 @@ def validate(logs):
             log = logs / "startup.log"
             run_logged([*engine, "--quit-after", "60"], log, timeout=25, env=env)
             engine_errors(log)
-            for scene, options in (("m1_wheel", []), ("m1_wheel_comparison", ["--fixed-fps", "60"])):
-                wheel = logs / f"{scene.replace('_', '-')}.log"
-                run_logged([*engine, *options, f"res://tests/headless/{scene}.tscn"], wheel, timeout=25, env=env)
-                engine_errors(wheel)
-                print(wheel.read_text().strip())
+            for scene, options in (
+                ("m1_wheel", []),
+                ("m1_wheel_comparison", ["--fixed-fps", "60"]),
+                ("m2_fuel", ["--fixed-fps", "60"]),
+                ("m2_fuel_can", ["--fixed-fps", "60"]),
+            ):
+                log = logs / f"{scene.replace('_', '-')}.log"
+                run_logged([*engine, *options, f"res://tests/headless/{scene}.tscn"], log, timeout=25, env=env)
+                engine_errors(log)
+                print(log.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
             for scenario in ("seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable"):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
