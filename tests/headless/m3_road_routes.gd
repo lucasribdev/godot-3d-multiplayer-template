@@ -43,6 +43,10 @@ func _run() -> void:
 				return
 			_network.leave_game()
 			await _tree.process_frame
+			if not _check(
+				not _yard.completed and _yard._trip_start_msec < 0, "new session clears the result and timer"
+			):
+				return
 	_tree.current_scene.main_menu.scenario_button.pressed.emit()
 	await _tree.scene_changed
 	if _check(_tree.current_scene.scene_file_path == ARENA, "road trip menu returns to the original arena"):
@@ -252,18 +256,40 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 	var parking_valid := absf(car.global_position.x) < 3.5 and car.global_position.z >= 159.5 and _yard.completed
 	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "park at the common finish without recovery"):
 		return false
+	if not _check_result():
+		return false
 	_seats.request_exit()
 	for _step in 60:
 		if not _player.is_in_vehicle:
 			print(
 				(
 					"PASS %s | %.1f m driven | finish %s | %.3f L | safe exit"
-					% [branch, length, car.global_position, car.fuel_tank.level_liters]
+					% [branch, length, car.global_position, _yard._result.fuel_liters]
 				)
 			)
 			return true
 		await _tree.physics_frame
 	return _check(false, "safe exit available at the common finish")
+
+
+func _check_result() -> bool:
+	var tank := _seats.vehicle.fuel_tank
+	var result := _yard._result.duplicate()
+	if not _check(
+		(
+			result.elapsed_msec > 0
+			and result.fuel_liters == tank.level_liters
+			and result.wheel == _yard._installed().variant_name
+		),
+		"arrival records real time, fuel and the mounted wheel",
+	):
+		return false
+	var formatted := _yard._format_result()
+	tank.consume_propulsion(0.25, 1.0)
+	return _check(
+		_yard._result == result and _yard._format_result() == formatted and formatted.contains(result.wheel),
+		"arrival result remains the same after fuel is consumed",
+	)
 
 
 func _check_recovery() -> bool:

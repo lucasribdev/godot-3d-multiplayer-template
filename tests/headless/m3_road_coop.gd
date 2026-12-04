@@ -48,7 +48,10 @@ func _run() -> void:
 	else:
 		menu.address_input.text = "127.0.0.1:8080"
 		menu.join_button.pressed.emit()
-		if await _client():
+		if _duo and _role == "late":
+			if await _check_late_result():
+				_tree.quit(0)
+		elif await _client():
 			_tree.quit(0)
 
 
@@ -148,9 +151,19 @@ func _finish_together() -> bool:
 		return false
 	if not await _drive_leg(_route_points(["Dirt", "Arrival"]), 7.0):
 		return false
-	if not await _wait(func(): return _yard.completed and _flag("duo-arrived"), "client received the completed trip"):
+	if (
+		not await _wait(func(): return _yard.completed, "host recorded the completed trip")
+		or not _check(_yard._result.elapsed_msec > 0, "host timed the journey")
+	):
 		return false
-	print("SMOKE M3 two-player journey, remote wheel installation and fuel, both peers finished")
+	_mark("result.json", JSON.stringify(_yard._result))
+	_mark("result-ready")
+	if not await _wait(func(): return _flag("duo-arrived"), "client received the same result"):
+		return false
+	_mark("join-late")
+	if not await _wait(func(): return _flag("late-result"), "late client received the result", 12000):
+		return false
+	print("SMOKE two-player journey and identical result for host, client and late join")
 	_mark("closed")
 	return true
 
@@ -163,10 +176,27 @@ func _service_as_client() -> bool:
 	if not await _refuel_from_client() or not await _board(1, false):
 		return false
 	_mark("duo-boarded")
-	if not await _wait(func(): return _yard.completed, "journey result replicated", 24000):
+	return await _check_copied_result("duo-arrived", 24000)
+
+
+func _check_late_result() -> bool:
+	if not await _wait(func(): return not _level.main_menu.is_menu_visible(), "late client registered"):
 		return false
-	_mark("duo-arrived")
-	return await _wait(func(): return _flag("closed"), "host completed the scenario")
+	return await _check_copied_result("late-result", 6500)
+
+
+func _check_copied_result(acknowledgment: String, timeout_ms: int) -> bool:
+	if not await _wait(
+		func(): return _yard.completed and _flag("result-ready"), "journey result replicated", timeout_ms
+	):
+		return false
+	if not _check(
+		JSON.stringify(_yard._result) == FileAccess.get_file_as_string(_control.path_join("result.json")),
+		"client received the same elapsed time, wheel and fuel as the host",
+	):
+		return false
+	_mark(acknowledgment)
+	return await _wait(func(): return _flag("closed"), "host completed the scenario", 15000)
 
 
 func _install_from_client() -> bool:
@@ -332,9 +362,9 @@ func _flag(name: String) -> bool:
 	return FileAccess.file_exists(_control.path_join(name))
 
 
-func _mark(name: String) -> void:
+func _mark(name: String, content := "ok") -> void:
 	var file := FileAccess.open(_control.path_join(name), FileAccess.WRITE)
-	file.store_string("ok")
+	file.store_string(content)
 	file.close()
 
 

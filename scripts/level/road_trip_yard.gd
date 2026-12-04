@@ -3,7 +3,12 @@ extends "res://scripts/vehicles/fuel_yard.gd"
 @export var finish_marker: Marker3D
 
 var refueled := false
-var completed := false
+var completed: bool:
+	get:
+		return not _result.is_empty()
+
+var _trip_start_msec := -1
+var _result: Dictionary = {}
 
 @onready var _objective: Label = $JourneyHUD/Objective
 
@@ -55,7 +60,7 @@ func _in_reach(actor: Character, point: Vector3) -> bool:
 func _refuel(actor: Character) -> CanResult:
 	var result := super(actor)
 	if result == CanResult.OK and not refueled:
-		_publish_journey(true, false)
+		_publish_journey(true, {})
 	return result
 
 
@@ -80,14 +85,25 @@ func _recover_holders() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server() or completed:
+	if not multiplayer.multiplayer_peer is ENetMultiplayerPeer or not multiplayer.is_server() or completed:
 		return
+	if _trip_start_msec < 0:
+		_trip_start_msec = Time.get_ticks_msec()
 	if not refueled or not seats.vehicle.required_wheel_installed or seats.occupant(VehicleSeats.DRIVER) == 0:
 		return
 	var offset := finish_marker.to_local(seats.vehicle.global_position)
 	if seats.is_parked() and absf(offset.x) <= 4.8 and offset.y >= 0.0 and offset.y <= 2.0:
 		if offset.z >= 0.0 and offset.z <= 11.0:
-			_publish_journey(true, true)
+			var wheel := _installed()
+			if wheel != null:
+				_publish_journey(
+					true,
+					{
+						"elapsed_msec": Time.get_ticks_msec() - _trip_start_msec,
+						"fuel_liters": seats.vehicle.fuel_tank.level_liters,
+						"wheel": wheel.variant_name,
+					}
+				)
 
 
 func _process(delta: float) -> void:
@@ -101,7 +117,7 @@ func _process(delta: float) -> void:
 		return
 	var car := seats.vehicle
 	if completed:
-		_objective.text = "Viagem concluída · ESC → menu para recomeçar"
+		_objective.text = _format_result()
 	elif car.fuel_tank.level_liters <= 0.0:
 		_objective.text = "Tanque vazio · use o galão se estiver ao alcance ou volte ao menu para recomeçar"
 	elif not car.required_wheel_installed:
@@ -112,24 +128,40 @@ func _process(delta: float) -> void:
 		_objective.text = "Siga pelo asfalto ou pela terra e pare depois do marco"
 
 
+func _format_result() -> String:
+	var seconds := floori(_result.elapsed_msec / 1000.0)
+	var minutes := floori(seconds / 60.0)
+	var liters := ("%.2f" % _result.fuel_liters).replace(".", ",")
+	return (
+		"Viagem concluída · %02d:%02d · %s L · %s · Esc para voltar ao menu"
+		% [
+			minutes,
+			seconds % 60,
+			liters,
+			_result.wheel,
+		]
+	)
+
+
 func _send_joining_state(peer: int, info: Dictionary) -> void:
 	super(peer, info)
 	if multiplayer.is_server() and peer != 1:
-		_receive_journey.rpc_id(peer, refueled, completed)
+		_receive_journey.rpc_id(peer, refueled, _result)
 
 
 func _reset_parts() -> void:
 	super()
-	_receive_journey(false, false)
+	_trip_start_msec = -1
+	_receive_journey(false, {})
 
 
-func _publish_journey(has_refueled: bool, has_completed: bool) -> void:
-	_receive_journey(has_refueled, has_completed)
+func _publish_journey(has_refueled: bool, result: Dictionary) -> void:
+	_receive_journey(has_refueled, result)
 	if not multiplayer.get_peers().is_empty():
-		_receive_journey.rpc(has_refueled, has_completed)
+		_receive_journey.rpc(has_refueled, result)
 
 
 @rpc("authority", "reliable")
-func _receive_journey(has_refueled: bool, has_completed: bool) -> void:
+func _receive_journey(has_refueled: bool, result: Dictionary) -> void:
 	refueled = has_refueled
-	completed = has_completed
+	_result = result
