@@ -5,9 +5,8 @@ extends CharacterBody3D
 
 enum SkinColor { BLUE, YELLOW, GREEN, RED }
 
-const NORMAL_SPEED = 6.0
-const SPRINT_SPEED = 10.0
-const JUMP_VELOCITY = 7.5
+const TEMPLATE_WALK_SPEED := 6.0
+const TEMPLATE_SPRINT_SPEED := 10.0
 const FALL_GRAVITY_MULTIPLIER = 1.6
 const BASE_NICKNAME_HEIGHT := 2.0
 const SERVER_ANIMATION_REQUESTS_PER_SECOND := 10.0
@@ -41,6 +40,12 @@ const BACK_EQUIPMENT_PATH := "GodotRobot3D/RobotArmature/Skeleton3D/BackAttach/"
 const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 
 @export var skin_color: SkinColor = SkinColor.BLUE
+
+@export_category("On-foot Movement")
+@export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m/s") var walk_speed := TEMPLATE_WALK_SPEED
+@export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m/s") var sprint_speed := TEMPLATE_SPRINT_SPEED
+@export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m/s") var jump_velocity := 7.5
+@export var allow_double_jump := true
 
 @export_category("Nickname")
 @export_range(0.0, 1.0, 0.01) var nickname_clearance: float = 0.2
@@ -264,14 +269,13 @@ func _physics_process(delta):
 		has_double_jumped = false
 
 		if Input.is_action_just_pressed("jump"):
-			velocity.y = JUMP_VELOCITY
-			can_double_jump = true
+			velocity.y = jump_velocity
 			_request_animation(&"Jump", true)
 	else:
 		_apply_gravity(delta)
 
-		if can_double_jump and not has_double_jumped and Input.is_action_just_pressed("jump"):
-			velocity.y = JUMP_VELOCITY
+		if allow_double_jump and can_double_jump and not has_double_jumped and Input.is_action_just_pressed("jump"):
+			velocity.y = jump_velocity
 			has_double_jumped = true
 			can_double_jump = false
 			_request_animation(&"Jump2", true)
@@ -441,10 +445,20 @@ func _move() -> void:
 
 func _is_running() -> bool:
 	if Input.is_action_pressed("shift"):
-		_current_speed = SPRINT_SPEED
+		_current_speed = sprint_speed
 		return true
-	_current_speed = NORMAL_SPEED
+	_current_speed = walk_speed
 	return false
+
+
+func locomotion_animation_speed(state: StringName) -> float:
+	match state:
+		&"Run":
+			return walk_speed / TEMPLATE_WALK_SPEED
+		&"Sprint":
+			return sprint_speed / TEMPLATE_SPRINT_SPEED
+		_:
+			return 1.0
 
 
 func _check_out_of_bounds():
