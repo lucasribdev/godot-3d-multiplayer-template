@@ -248,6 +248,7 @@ def validate(logs):
                 ("m2_fuel", ["--fixed-fps", "60"]),
                 ("m2_fuel_can", ["--fixed-fps", "60"]),
                 ("m3_road_routes", ["--fixed-fps", "60"]),
+                ("m4_navigation", ["--fixed-fps", "60"]),
                 ("m5_player_movement", ["--fixed-fps", "60"]),
             ):
                 log = logs / f"{scene.replace('_', '-')}.log"

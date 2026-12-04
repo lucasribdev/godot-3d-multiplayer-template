@@ -685,7 +685,7 @@ modulate = Color(1, 0.92, 0.72, 1)
 outline_size = 10
 font_size = 37
 pixel_size = 0.012
-text = "← TERRA"
+text = "TERRA"
 
 [node name="AsphaltChoice" type="Label3D" parent="Station"]
 position = Vector3(9, 2.45, 70)
@@ -694,7 +694,7 @@ modulate = Color(0.8, 0.96, 1, 1)
 outline_size = 10
 font_size = 37
 pixel_size = 0.012
-text = "ASFALTO →"
+text = "ASFALTO"
 
 [node name="Median" type="Node3D" parent="."]
 
