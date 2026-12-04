@@ -82,12 +82,7 @@ func join_game(nickname: String, skin_color_str: String, address := SERVER_ADDRE
 	print("Multiplayer: connecting over UDP port %d." % port)
 	if OS.is_debug_build():
 		var remote := peer.get_peer(1)
-		print(
-			(
-				"Multiplayer: Join endpoint %s, UDP %d; local UDP %d."
-				% [remote.get_remote_address(), remote.get_remote_port(), peer.host.get_local_port()]
-			)
-		)
+		print("Multiplayer: Join endpoint %s, UDP %d." % [remote.get_remote_address(), remote.get_remote_port()])
 	join_progress.emit("Connecting to host…")
 
 
