@@ -80,6 +80,14 @@ func join_game(nickname: String, skin_color_str: String, address := SERVER_ADDRE
 	_join_stage = JoinStage.CONNECTING
 	_join_timer.start()
 	print("Multiplayer: connecting over UDP port %d." % port)
+	if OS.is_debug_build():
+		var remote := peer.get_peer(1)
+		print(
+			(
+				"Multiplayer: Join endpoint %s, UDP %d; local UDP %d."
+				% [remote.get_remote_address(), remote.get_remote_port(), peer.host.get_local_port()]
+			)
+		)
 	join_progress.emit("Connecting to host…")
 
 
@@ -159,12 +167,20 @@ func _report_first_host_packet() -> void:
 	if peer == null or peer.host == null:
 		_host_packet_timer.stop()
 		return
-	if peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS) > 0:
-		print("Multiplayer: host received UDP traffic on the game socket.")
+	var received := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
+	if received > 0:
+		var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_PACKETS)
+		print("Multiplayer: host received UDP traffic on the game socket (received=%d, sent=%d)." % [received, sent])
 		_host_packet_timer.stop()
 
 
 func _on_join_timeout() -> void:
+	if OS.is_debug_build() and _join_stage != JoinStage.IDLE:
+		var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if peer != null and peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+			var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_PACKETS)
+			var received := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
+			print("Multiplayer: Join UDP totals at timeout (sent=%d, received=%d)." % [sent, received])
 	if _join_stage == JoinStage.CONNECTING:
 		_fail_join("The host did not respond in time.")
 	elif _join_stage == JoinStage.REGISTERING:

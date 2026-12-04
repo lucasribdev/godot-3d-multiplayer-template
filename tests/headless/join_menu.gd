@@ -40,11 +40,12 @@ func _run() -> void:
 			and not menu.join_button.disabled
 			and not menu.cancel_join_button.visible
 			and menu.connection_status.text == "The host did not respond in time."
+			and silent_host.get_available_packet_count() > 0
 		),
-		"timeout closes the attempt and lets the user retry",
+		"client sends UDP and timeout closes the attempt and lets the user retry",
 	):
 		return
-	print("PASS Join timeout returned to the menu with an error")
+	print("PASS Join sent UDP and the silent endpoint returned the menu with a timeout")
 
 	menu.join_button.pressed.emit()
 	if not _check(menu.cancel_join_button.visible, "retry started"):
