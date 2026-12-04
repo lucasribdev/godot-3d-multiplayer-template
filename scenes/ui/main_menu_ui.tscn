@@ -137,7 +137,7 @@ text = "IP Address : "
 [node name="AddressInput" type="LineEdit" parent="MainContainer/MainMenu/Option3" unique_id=2119648065]
 layout_mode = 2
 theme_override_font_sizes/font_size = 35
-placeholder_text = "127.0.0.1"
+placeholder_text = "Host IPv4 or hostname"
 alignment = 1
 expand_to_text_length = true
 
@@ -177,6 +177,19 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_button_focus")
 text = "JOIN"
 flat = true
 
+[node name="CancelJoin" type="Button" parent="MainContainer/MainMenu/Buttons"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "CANCEL"
+
+[node name="ConnectionStatus" type="Label" parent="MainContainer/MainMenu"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="Option4" type="HBoxContainer" parent="MainContainer/MainMenu" unique_id=1327970814]
 layout_mode = 2
 size_flags_horizontal = 4
@@ -195,4 +208,5 @@ flat = true
 
 [connection signal="pressed" from="MainContainer/MainMenu/Buttons/Host" to="." method="_on_host_pressed"]
 [connection signal="pressed" from="MainContainer/MainMenu/Buttons/Join" to="." method="_on_join_pressed"]
+[connection signal="pressed" from="MainContainer/MainMenu/Buttons/CancelJoin" to="." method="_on_cancel_join_pressed"]
 [connection signal="pressed" from="MainContainer/MainMenu/Option4/Quit" to="." method="_on_quit_pressed"]

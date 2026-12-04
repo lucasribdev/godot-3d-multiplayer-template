@@ -7,6 +7,7 @@ const PHASE_TIMEOUT_MS := 12000
 var network
 var control_dir: String
 var session_ended := false
+var join_confirmed := false
 
 
 func _initialize() -> void:
@@ -21,6 +22,7 @@ func _run() -> void:
 	control_dir = args[1]
 	network = root.get_node("Network")
 	network.server_disconnected.connect(func(): session_ended = true)
+	network.join_succeeded.connect(func(): join_confirmed = true)
 	if args[0] == "server":
 		await _server()
 	else:
@@ -56,7 +58,7 @@ func _client(is_alice: bool) -> void:
 	var skin := "blue" if is_alice else "green"
 	if not _check(not network.join_game(nickname, skin, "127.0.0.1"), "Could not join"):
 		return
-	if not await _wait_for(func(): return _has_players([ALICE, BOB]), "replicated registrations"):
+	if not await _wait_for(func(): return join_confirmed and _has_players([ALICE, BOB]), "replicated registrations"):
 		return
 	var local_id := root.multiplayer.get_unique_id()
 	if not _check(
