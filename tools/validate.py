@@ -140,7 +140,8 @@ def smoke(command, logs, control, env):
 def vehicle_session(engine, logs, control, env, scenario):
     control.mkdir()
     logs.mkdir()
-    scene = "m0_seats" if scenario == "seats" else "m0_remote"
+    wheel_coop = scenario.startswith("wheel_")
+    scene = "m1_wheel_coop" if wheel_coop else ("m0_seats" if scenario == "seats" else "m0_remote")
     args = [] if scenario == "seats" else [scenario]
 
     with ExitStack() as workers:
@@ -170,12 +171,13 @@ def vehicle_session(engine, logs, control, env, scenario):
 
         start("server")
         await_event(*processes["server"], "server-ready")
-        first_clients = ("alice", "bob") if scenario == "seats" else ("driver", "observer")
+        first_clients = ("alice", "bob") if scenario == "seats" or wheel_coop else ("driver", "observer")
         for role in first_clients:
             start(role)
-        if scenario == "playable":
+        if scenario in ("playable", "wheel_playable"):
             wait_flag("join-late")
             start("late")
+        if scenario == "playable":
             wait_flag("try-fifth")
             start("fifth")
 
@@ -232,7 +234,7 @@ def validate(logs):
                 engine_errors(wheel)
                 print(wheel.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
-            for scenario in ("seats", "dedicated", "playable"):
+            for scenario in ("seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable"):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
 
 
