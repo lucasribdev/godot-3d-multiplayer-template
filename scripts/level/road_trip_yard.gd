@@ -8,6 +8,41 @@ var completed := false
 @onready var _objective: Label = $JourneyHUD/Objective
 
 
+func _accepts_key(key: Key) -> bool:
+	return key == KEY_R or key == KEY_X
+
+
+func _perform_key(actor: Character, key: Key) -> void:
+	var peer := actor.get_multiplayer_authority()
+	if key == KEY_X or _held(peer) != null:
+		super(actor, key)
+	elif _holds_can(peer):
+		_submit_can_action(CanAction.REFUEL)
+	else:
+		_interact_with_nearest(actor)
+
+
+func _interact_with_nearest(actor: Character) -> void:
+	var target: Carryable
+	var closest_distance := INF
+	for piece: Carryable in [can] + _parts.values():
+		if piece.location == Carryable.Location.HAND:
+			continue
+		var point := socket.global_position if piece.location == Carryable.Location.INSTALLED else piece.global_position
+		var distance := actor.global_position.distance_squared_to(point)
+		if distance < closest_distance and _in_reach(actor, point):
+			target = piece
+			closest_distance = distance
+	if target == can:
+		_submit_can_action(CanAction.PICK_UP)
+	elif target != null:
+		var wheel := target as Wheel
+		var action := Action.REMOVE if wheel.location == Carryable.Location.INSTALLED else Action.PICK_UP
+		_submit_action(action, wheel.piece_id)
+	else:
+		_receive_result(Result.OUT_OF_REACH)
+
+
 func _in_reach(actor: Character, point: Vector3) -> bool:
 	if not super(actor, point):
 		return false
@@ -72,7 +107,7 @@ func _process(delta: float) -> void:
 	elif not car.required_wheel_installed:
 		_objective.text = "Instale a roda dianteira direita · R"
 	elif not refueled:
-		_objective.text = "Vá ao posto, pegue o galão e abasteça"
+		_objective.text = "Vá ao posto, pegue o galão e abasteça · R"
 	else:
 		_objective.text = "Siga pelo asfalto ou pela terra e pare depois do marco"
 

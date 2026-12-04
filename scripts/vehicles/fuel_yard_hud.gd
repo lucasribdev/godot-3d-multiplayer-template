@@ -4,6 +4,7 @@ const FuelYard := preload("res://scripts/vehicles/fuel_yard.gd")
 
 @export var seats: VehicleSeats
 @export var yard: FuelYard
+@export var controls_hint := "C pegar · X soltar · B abastecer"
 
 
 func _process(_delta: float) -> void:
@@ -26,7 +27,9 @@ func _process(_delta: float) -> void:
 	var location := "no chão"
 	if yard.can.holder_peer > 0:
 		location = "na mão" if yard.can.holder_peer == multiplayer.get_unique_id() else "com outro jogador"
-	text += "\nGalão %s · %s L    C pegar · X soltar · B abastecer" % [location, _format_liters(yard.can.level_liters)]
+	text += "\nGalão %s · %s L" % [location, _format_liters(yard.can.level_liters)]
+	if not controls_hint.is_empty():
+		text += "    " + controls_hint
 	if not yard.can_notice.is_empty():
 		text += "\n" + yard.can_notice
 

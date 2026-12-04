@@ -215,7 +215,8 @@ func leave_vehicle_at(point: Vector3, epoch: int) -> void:
 func _follow_vehicle_seat() -> void:
 	global_position = _vehicle_seat.global_position
 	var forward := _vehicle_seat.global_basis.z
-	_body.global_rotation = Vector3(0, atan2(-forward.x, -forward.z), 0)
+	# Both the robot mesh and the vehicle face local +Z.
+	_body.global_rotation = Vector3(0, atan2(forward.x, forward.z), 0)
 
 
 func _physics_process(delta):
