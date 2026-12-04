@@ -21,6 +21,9 @@ const DriveSync := preload("res://scripts/vehicles/vehicle_drive_sync.gd")
 @export var vehicle: Vehicle
 @export var anchors: Array[Marker3D]
 @export var message: Label
+@export var recovery_origin: Node3D
+## Playable volume in recovery_origin's local space. Legacy scenes use their spawn-relative limits.
+@export var recovery_bounds: AABB
 
 var _occupants := PackedInt32Array([0, 0, 0, 0])
 var _revision := 0
@@ -284,15 +287,17 @@ func _conflicts_with_exit(player: Character, start: Vector3, end: Vector3) -> bo
 	return false
 
 
-func _recover_vehicle_if_needed(delta: float) -> void:
+func _outside_recovery_area() -> bool:
+	if not vehicle.global_transform.is_finite():
+		return true
+	if recovery_origin != null:
+		return not recovery_bounds.has_point(recovery_origin.to_local(vehicle.global_position))
 	var offset := vehicle.global_position - _spawn.origin
-	var outside := (
-		not vehicle.global_transform.is_finite()
-		or absf(offset.x) > 50.0
-		or absf(offset.z) > 50.0
-		or offset.y < -6.0
-		or offset.y > 25.0
-	)
+	return absf(offset.x) > 50.0 or absf(offset.z) > 50.0 or offset.y < -6.0 or offset.y > 25.0
+
+
+func _recover_vehicle_if_needed(delta: float) -> void:
+	var outside := _outside_recovery_area()
 	if vehicle.global_basis.y.dot(Vector3.UP) < 0.35 and is_parked():
 		_overturned_for += delta
 	else:

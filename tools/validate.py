@@ -146,6 +146,7 @@ def vehicle_session(engine, logs, control, env, scenario):
         "wheel_playable": "m1_wheel_coop",
         "fuel_dedicated": "m2_fuel_coop",
         "fuel_playable": "m2_fuel_coop",
+        "road_playable": "m3_road_coop",
     }.get(scenario, "m0_remote")
     args = [] if scenario == "seats" else [scenario]
 
@@ -245,6 +246,7 @@ def validate(logs):
                 ("m1_wheel_comparison", ["--fixed-fps", "60"]),
                 ("m2_fuel", ["--fixed-fps", "60"]),
                 ("m2_fuel_can", ["--fixed-fps", "60"]),
+                ("m3_road_routes", ["--fixed-fps", "60"]),
             ):
                 log = logs / f"{scene.replace('_', '-')}.log"
                 run_logged([*engine, *options, f"res://tests/headless/{scene}.tscn"], log, timeout=25, env=env)
@@ -252,7 +254,7 @@ def validate(logs):
                 print(log.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
             for scenario in (
-                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable",
+                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable", "road_playable",
             ):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
 
