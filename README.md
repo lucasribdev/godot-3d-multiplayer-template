@@ -34,7 +34,7 @@ Follow these simple steps to get the template up and running:
 
 1. **Clone or Download:** Obtain the repository by cloning it via Git or downloading the ZIP file.
 2. **Open in Godot Engine:** Load the project in [Godot Engine 4.7](https://godotengine.org).
-3. **Execute:** Press <kbd>F5</kbd> or click `Run Project` in the Godot editor.
+3. **Execute:** Press <kbd>F5</kbd> or click `Run Project` to open the RoadTrip session menu. Choose **Host** to start the trip solo or host for friends, or **Join** to enter a friend's trip.
 
 For local multiplayer testing, open `Debug > Customize Run Instances`, enable `Enable Multiple Instances`, choose the desired number of instances, and run the project.
 
@@ -46,7 +46,7 @@ From the project directory, start a headless server with:
 godot --headless --path .
 ```
 
-Then start another project instance, choose `Join`, and connect to `127.0.0.1`. The server listens on UDP port `8080`. Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the server terminal to stop it.
+Then start another project instance, choose `Join`, and connect to `127.0.0.1` to enter the dedicated RoadTrip session. The server listens on UDP port `8080`. Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the server terminal to stop it.
 
 On Linux or macOS, the provided wrapper can also locate the Godot executable and handle shutdown:
 

@@ -1,10 +1,10 @@
 # Validação da rede do veículo M0
 
-No Linux, execute `python3 tools/validate.py` com a ferramenta fixada no repositório. O comando importa o projeto em uma cópia isolada, testa as três travessias, executa a regressão ENet e valida assentos e condução remota. Os logs ficam no diretório exibido na primeira linha. A passagem pelos assentos usa o nível do jogo.
+No Linux, execute `python3 tools/validate.py` com a ferramenta fixada no repositório. O comando importa o projeto em uma cópia isolada, testa as três travessias, executa a regressão ENet e valida assentos e condução remota. Os logs ficam no diretório exibido na primeira linha. A arena é usada para reproduzir as condições da M0.
 
 ## Roteiro Windows com duas máquinas
 
-1. Nas duas máquinas, abra a mesma revisão no Godot indicado em `tools/godot-version` e aguarde a importação. Selecione **Forward+** no editor, registre o renderizador em cada máquina e use F5. Se Forward+ não inicializar, guarde o erro do editor e identifique separadamente qualquer execução em Compatibility.
+1. Nas duas máquinas, abra a mesma revisão no Godot indicado em `tools/godot-version` e aguarde a importação. Selecione **Forward+** no editor, registre o renderizador em cada máquina e execute `scenes/level/level.tscn` com F6. Se Forward+ não inicializar, guarde o erro do editor e identifique separadamente qualquer execução em Compatibility.
 2. Na primeira máquina, hospede a sessão jogável. Na segunda, conecte duas instâncias ao IPv4 da primeira. Use uma LAN com UDP 8080 acessível no host. Mantenha três jogadores registrados, contando o host, e reserve a quarta vaga para a entrada tardia.
 3. Caminhem até o veículo no centro da arena. Use 1 para condutor, 2–4 para passageiros e F para sair. Deixe um cliente no banco do condutor e confirme a ocupação nas duas máquinas.
 4. No condutor remoto, dirija com W/S, A/D e Espaço. Confira a posição do veículo nas duas máquinas e a câmera do condutor e dos passageiros. Alterne a perspectiva com V. Depois que o carro sair da posição inicial, conecte a quarta instância e confira se ela já vê a pose atual e os bancos ocupados. Tente conectar uma quinta instância e confirme que ela não entra e que continuam quatro jogadores registrados.

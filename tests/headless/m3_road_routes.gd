@@ -1,6 +1,5 @@
 extends Node
 
-const ARENA := "res://scenes/level/level.tscn"
 const COURSE := "res://scenes/level/first_road_trip.tscn"
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
@@ -14,7 +13,6 @@ var _yard: Yard
 var _seats: VehicleSeats
 var _road: Node3D
 var _player: Character
-var _network: Node
 
 @onready var _tree := get_tree()
 
@@ -24,16 +22,18 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	_tree.current_scene = null
-	_network = _tree.root.get_node("Network")
-	var result := _tree.change_scene_to_file(ARENA)
-	if not _check(result == OK, "open original arena"):
+	var entry_scene: String = ProjectSettings.get_setting("application/run/main_scene")
+	if not _check(entry_scene == COURSE, "project starts directly in RoadTrip"):
 		return
-	await _tree.scene_changed
-	_network.leave_game()
-	_tree.current_scene.main_menu.scenario_button.pressed.emit()
-	await _tree.scene_changed
-	if not _check(_tree.current_scene.scene_file_path == COURSE, "arena menu opens the road trip"):
+	_level = load(entry_scene).instantiate()
+	_level.auto_start_dedicated_on_headless = false
+	_tree.root.add_child(_level)
+	_tree.current_scene = _level
+	var menu: MainMenuUI = _level.main_menu
+	if not _check(
+		menu.is_menu_visible() and menu.host_button.is_visible_in_tree() and menu.join_button.is_visible_in_tree(),
+		"RoadTrip opens directly to the Host and Join menu",
+	):
 		return
 	for branch: String in ["Asphalt", "Dirt"]:
 		for spare: StringName in [GRIP_SPARE, SLICK_SPARE]:
@@ -41,21 +41,26 @@ func _run() -> void:
 				return
 			if branch == "Dirt" and spare == SLICK_SPARE and not await _check_recovery():
 				return
-			_network.leave_game()
+			var main_menu_button: Button = _level.pause_menu.get_node("Overlay/Panel/MarginContainer/Buttons/MainMenu")
+			main_menu_button.pressed.emit()
 			await _tree.process_frame
 			if not _check(
-				not _yard.completed and _yard._trip_start_msec < 0, "new session clears the result and timer"
+				(
+					_tree.current_scene == _level
+					and menu.is_menu_visible()
+					and not multiplayer.has_multiplayer_peer()
+					and _level.players_container.get_child_count() == 0
+					and not _yard.completed
+					and _yard._trip_start_msec < 0
+				),
+				"leaving clears the session and returns to the RoadTrip menu",
 			):
 				return
-	_tree.current_scene.main_menu.scenario_button.pressed.emit()
-	await _tree.scene_changed
-	if _check(_tree.current_scene.scene_file_path == ARENA, "road trip menu returns to the original arena"):
-		print("PASS M3 both road routes and bidirectional scene selection")
-		_tree.quit(0)
+	print("PASS RoadTrip startup menu, Host, both routes and return to menu")
+	_tree.quit(0)
 
 
 func _start_trip() -> bool:
-	_level = _tree.current_scene
 	_yard = _level.get_node("WheelYard")
 	_seats = _yard.seats
 	_road = _level.get_node("Environment/RoadTrip")

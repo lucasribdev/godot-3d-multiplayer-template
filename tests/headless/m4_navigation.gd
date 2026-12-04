@@ -18,6 +18,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var level := ROAD_TRIP.instantiate()
+	level.auto_start_dedicated_on_headless = false
 	get_tree().root.add_child(level)
 	get_tree().current_scene = level
 	_seats = level.vehicle_seats
