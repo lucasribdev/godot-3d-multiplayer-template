@@ -9,7 +9,10 @@
 [ext_resource type="PackedScene" path="res://scenes/vehicles/modular_wheel_slick.tscn" id="6_slick"]
 [ext_resource type="Script" path="res://scripts/level/road_trip_yard.gd" id="7_journey"]
 
+[ext_resource type="PackedScene" path="res://scenes/level/road_trip_player.tscn" id="8_driver"]
+
 [node name="Level" node_paths=PackedStringArray("spawn_center") instance=ExtResource("1_yard")]
+player_scene = ExtResource("8_driver")
 alternate_scene = "res://scenes/level/level.tscn"
 alternate_scene_label = "TEST ARENA"
 spawn_center = NodePath("Environment/RoadTrip/Anchors/PlayerStart")

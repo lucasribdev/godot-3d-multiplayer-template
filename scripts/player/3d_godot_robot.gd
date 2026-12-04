@@ -39,4 +39,5 @@ func play_animation_state(state: StringName, restart: bool = false) -> void:
 	if not restart and _current_state == state and animation_player.is_playing():
 		return
 	_current_state = state
-	animation_player.play(state)
+	var speed: float = _character.locomotion_animation_speed(state) if is_instance_valid(_character) else 1.0
+	animation_player.play(state, -1.0, speed)

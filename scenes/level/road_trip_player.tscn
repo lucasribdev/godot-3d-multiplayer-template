@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/level/player.tscn" id="1_player"]
+
+[node name="RoadTripPlayer" instance=ExtResource("1_player")]
+walk_speed = 3.0
+sprint_speed = 4.75
+jump_velocity = 3.4
+allow_double_jump = false
