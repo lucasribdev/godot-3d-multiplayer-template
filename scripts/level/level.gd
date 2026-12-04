@@ -6,8 +6,6 @@ const MAX_NICKNAME_HEIGHT := 8.0
 
 @export var player_scene: PackedScene
 @export var auto_start_dedicated_on_headless := true
-@export_file("*.tscn") var alternate_scene: String
-@export var alternate_scene_label: String
 @export var spawn_center: Marker3D
 @export var spawn_radius := 10.0
 
@@ -45,9 +43,6 @@ func _ready():
 	main_menu.join_pressed.connect(_on_join_pressed)
 	main_menu.join_cancelled.connect(_on_join_cancelled)
 	main_menu.quit_pressed.connect(_on_quit_pressed)
-	main_menu.scenario_button.visible = not alternate_scene.is_empty()
-	main_menu.scenario_button.text = alternate_scene_label
-	main_menu.scenario_button.pressed.connect(_open_alternate_scene)
 	pause_menu.resume_pressed.connect(_on_pause_resume_pressed)
 	pause_menu.main_menu_pressed.connect(_on_pause_main_menu_pressed)
 	pause_menu.quit_pressed.connect(_on_pause_quit_pressed)
@@ -121,14 +116,6 @@ func _on_player_connected(peer_id, player_info):
 		_nickname_heights_requested = true
 		call_deferred("_request_nickname_heights")
 	_refresh_player_list()
-
-
-func _open_alternate_scene() -> void:
-	if alternate_scene.is_empty() or multiplayer.multiplayer_peer is ENetMultiplayerPeer:
-		return
-	var result := get_tree().change_scene_to_file(alternate_scene)
-	if result != OK:
-		main_menu.show_connection_status("Could not open the scenario: " + error_string(result))
 
 
 func _on_host_pressed(nickname: String, skin: String):

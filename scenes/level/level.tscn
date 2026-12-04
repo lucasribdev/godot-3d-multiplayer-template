@@ -47,8 +47,6 @@ fog_sky_affect = 0.65
 [node name="Level" type="Node3D" unique_id=1359265925]
 script = ExtResource("1_e1sh7")
 player_scene = ExtResource("1_uvcbi")
-alternate_scene = "res://scenes/level/first_road_trip.tscn"
-alternate_scene_label = "ROAD TRIP"
 
 [node name="ItemMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=150451317]
 unique_name_in_owner = true

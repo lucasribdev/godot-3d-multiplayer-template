@@ -15,7 +15,6 @@ const SAFE_AREA_MARGIN := 24.0
 @onready var main_container: VBoxContainer = $MainContainer
 @onready var host_button: Button = $MainContainer/MainMenu/Buttons/Host
 @onready var join_button: Button = $MainContainer/MainMenu/Buttons/Join
-@onready var scenario_button: Button = $MainContainer/MainMenu/Scenario
 @onready var cancel_join_button: Button = $MainContainer/MainMenu/Buttons/CancelJoin
 @onready var connection_status: Label = $MainContainer/MainMenu/ConnectionStatus
 
@@ -55,7 +54,6 @@ func show_connection_status(message: String, connecting := false) -> void:
 	connection_status.visible = not message.is_empty()
 	host_button.disabled = connecting
 	join_button.disabled = connecting
-	scenario_button.disabled = connecting
 	address_input.editable = not connecting
 	cancel_join_button.visible = connecting
 	call_deferred("_update_responsive_layout")

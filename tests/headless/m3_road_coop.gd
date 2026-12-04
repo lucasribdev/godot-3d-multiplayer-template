@@ -1,7 +1,6 @@
 extends Node
 
-const ARENA := preload("res://scenes/level/level.tscn")
-const SCENARIO_PATH := "res://scenes/level/first_road_trip.tscn"
+const ROAD_TRIP := preload("res://scenes/level/first_road_trip.tscn")
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const TIRE_ID := &"yard_wheel_01"
 const SEATS := {"alice": 1, "bob": 2, "late": 3}
@@ -28,31 +27,41 @@ func _run() -> void:
 	_duo = args[0] == "road_duo"
 	_role = args[1]
 	_control = args[2]
-	var arena := ARENA.instantiate()
-	arena.auto_start_dedicated_on_headless = false
-	_tree.root.add_child(arena)
-	_tree.current_scene = arena
-	arena.main_menu.scenario_button.pressed.emit()
-	await _tree.scene_changed
-	_level = _tree.current_scene
-	if not _check(_level.scene_file_path == SCENARIO_PATH, "select ROAD TRIP from arena menu"):
-		return
+	_level = ROAD_TRIP.instantiate()
+	_level.auto_start_dedicated_on_headless = false
+	_tree.root.add_child(_level)
+	_tree.current_scene = _level
 	_seats = _level.vehicle_seats
 	_yard = _level.get_node("WheelYard")
 	var menu: MainMenuUI = _level.main_menu
 	menu.nick_input.text = _role
 	if _role == "server":
 		menu.host_button.pressed.emit()
-		if await _host():
-			_tree.quit(0)
+		if not await _host():
+			return
+		var main_menu_button: Button = _level.pause_menu.get_node("Overlay/Panel/MarginContainer/Buttons/MainMenu")
+		main_menu_button.pressed.emit()
+		_mark("closed")
 	else:
 		menu.address_input.text = "127.0.0.1:8080"
 		menu.join_button.pressed.emit()
 		if _duo and _role == "late":
-			if await _check_late_result():
-				_tree.quit(0)
-		elif await _client():
-			_tree.quit(0)
+			if not await _check_late_result():
+				return
+		elif not await _client():
+			return
+	if await _wait(_back_at_menu, "returned to the RoadTrip session menu", 12000):
+		print("SMOKE RoadTrip session ended and menu is ready")
+		_tree.quit(0)
+
+
+func _back_at_menu() -> bool:
+	return (
+		_tree.current_scene == _level
+		and _level.main_menu.is_menu_visible()
+		and not multiplayer.has_multiplayer_peer()
+		and _level.players_container.get_child_count() == 0
+	)
 
 
 func _host() -> bool:
@@ -97,8 +106,6 @@ func _exit_participants() -> bool:
 	if not _check(_seats.occupant(0) == 0 and _seats.occupant(3) == 0, "seats cleared after exit"):
 		return false
 	print("SMOKE M3 four forward-facing occupants and clear exits at the station")
-	Network.leave_game()
-	_mark("closed")
 	return true
 
 
@@ -164,7 +171,6 @@ func _finish_together() -> bool:
 	if not await _wait(func(): return _flag("late-result"), "late client received the result", 12000):
 		return false
 	print("SMOKE two-player journey and identical result for host, client and late join")
-	_mark("closed")
 	return true
 
 

@@ -27,6 +27,7 @@ func _run() -> void:
 		return
 
 	var road := ROAD_TRIP.instantiate()
+	road.auto_start_dedicated_on_headless = false
 	get_tree().root.add_child(road)
 	get_tree().current_scene = road
 	road.main_menu.nick_input.text = "MovementTester"

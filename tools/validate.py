@@ -235,6 +235,8 @@ def validate(logs):
             log = logs / "startup.log"
             run_logged([*engine, "--quit-after", "60"], log, timeout=25, env=env)
             engine_errors(log)
+            if "Multiplayer: host listening on UDP port 8080." not in log.read_text():
+                raise RuntimeError("The default scene did not start the dedicated server on UDP 8080")
             log = logs / "join-menu.log"
             run_logged(
                 [*engine, "--script", "res://tests/headless/join_menu.gd"],

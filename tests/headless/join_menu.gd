@@ -55,7 +55,7 @@ func _run_menu() -> void:
 		_fail("could not bind the silent UDP endpoint")
 		return
 
-	var level = load("res://scenes/level/level.tscn").instantiate()
+	var level = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	level.auto_start_dedicated_on_headless = false
 	root.add_child(level)
 	var menu: MainMenuUI = level.get_node("MainMenuUI")
