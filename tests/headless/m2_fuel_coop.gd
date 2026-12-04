@@ -151,9 +151,10 @@ func _server_recovery() -> bool:
 	):
 		return false
 	_mark("disconnect")
-	if not await _wait(func(): return _peer(_carrier) == 0 and _on_ground(), "disconnected carrier recovered"):
-		return false
-	if not _publish_recovered("recovered", blocker):
+	if (
+		not await _wait(func(): return _peer(_carrier) == 0 and _on_ground(), "disconnected carrier recovered")
+		or not _publish_recovered("recovered", blocker)
+	):
 		return false
 	var acks := [_driver + "-recovered"]
 	if _playable:
@@ -162,10 +163,10 @@ func _server_recovery() -> bool:
 		return false
 	_can.global_position = Vector3(0.0, -20.0, 0.0)
 	await _ticks(2)
-	if not _publish_recovered("outside-recovered", blocker):
-		return false
-	print("SMOKE blocked-spawn-disconnect-and-invalid-position-volume-preserved")
-	return true
+	var recovered := _publish_recovered("outside-recovered", blocker)
+	if recovered:
+		print("SMOKE blocked-spawn-disconnect-and-invalid-position-volume-preserved")
+	return recovered
 
 
 func _publish_recovered(marker: String, blocker: StaticBody3D) -> bool:
