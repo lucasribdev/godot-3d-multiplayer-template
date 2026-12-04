@@ -27,7 +27,7 @@ func _perform_key(actor: Character, key: Key) -> void:
 		_interact_with_nearest(actor)
 
 
-func _interact_with_nearest(actor: Character) -> void:
+func _nearest_interactable(actor: Character) -> Carryable:
 	var target: Carryable
 	var closest_distance := INF
 	for piece: Carryable in [can] + _parts.values():
@@ -38,6 +38,11 @@ func _interact_with_nearest(actor: Character) -> void:
 		if distance < closest_distance and _in_reach(actor, point):
 			target = piece
 			closest_distance = distance
+	return target
+
+
+func _interact_with_nearest(actor: Character) -> void:
+	var target := _nearest_interactable(actor)
 	if target == can:
 		_submit_can_action(CanAction.PICK_UP)
 	elif target != null:
@@ -46,6 +51,38 @@ func _interact_with_nearest(actor: Character) -> void:
 		_submit_action(action, wheel.piece_id)
 	else:
 		_receive_result(Result.OUT_OF_REACH)
+
+
+func _update_interaction_hint() -> void:
+	controls_hint = ""
+	if not fuel_state_ready() or not (multiplayer.is_server() or _has_snapshot):
+		return
+	var peer := multiplayer.get_unique_id()
+	var actor := _actor(peer)
+	var level := get_parent()
+	if actor == null or actor.is_in_vehicle or level.is_camera_input_blocked() or level.main_menu.is_menu_visible():
+		return
+	var wheel := _held(peer)
+	if wheel != null:
+		controls_hint = "X · Soltar roda"
+		if _installed() == null and wheel.fit == SLOT_FIT and _in_reach(actor, socket.global_position):
+			controls_hint = "R · Instalar roda %s    %s" % [wheel.variant_name, controls_hint]
+	elif _holds_can(peer):
+		controls_hint = "X · Soltar galão"
+		var tank := seats.vehicle.fuel_tank
+		if (
+			can.level_liters > 0.0
+			and tank.level_liters < tank.capacity_liters
+			and _in_reach(actor, filler.global_position)
+		):
+			controls_hint = "R · Abastecer    " + controls_hint
+	else:
+		var target := _nearest_interactable(actor)
+		if target == can:
+			controls_hint = "R · Pegar galão"
+		elif target is Wheel:
+			var action := "Remover" if target.location == Carryable.Location.INSTALLED else "Pegar"
+			controls_hint = "R · %s roda %s" % [action, target.variant_name]
 
 
 func _in_reach(actor: Character, point: Vector3) -> bool:
@@ -85,6 +122,7 @@ func _recover_holders() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	_update_interaction_hint()
 	if not multiplayer.multiplayer_peer is ENetMultiplayerPeer or not multiplayer.is_server() or completed:
 		return
 	if _trip_start_msec < 0:
@@ -151,6 +189,7 @@ func _send_joining_state(peer: int, info: Dictionary) -> void:
 
 func _reset_parts() -> void:
 	super()
+	controls_hint = ""
 	_trip_start_msec = -1
 	_receive_journey(false, {})
 

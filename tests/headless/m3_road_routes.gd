@@ -73,11 +73,17 @@ func _start_trip() -> bool:
 	if not _check_walls(wheel):
 		return false
 	_player.global_position = wheel.global_position + Vector3(-1.1, -0.36, 0)
-	await _press_interaction(KEY_R)
-	if not _check(_yard._held(1) == wheel, "R picks up the garage wheel"):
+	_level.main_menu.show_menu()
+	_yard._update_interaction_hint()
+	var prompt_hidden_in_menu: bool = _yard.controls_hint.is_empty()
+	_level.main_menu.hide_menu()
+	await _press_interaction(KEY_R, "R · Pegar roda Aderente")
+	if not _check(
+		_yard._held(1) == wheel and prompt_hidden_in_menu, "R picks up the garage wheel after closing the menu"
+	):
 		return false
 	_player.global_position = _seats.vehicle.to_global(Vector3(-1.75, -0.34, 1.12))
-	await _press_interaction(KEY_R)
+	await _press_interaction(KEY_R, "R · Instalar roda Aderente")
 	if not _check(_yard._installed() == wheel, "R installs the held wheel"):
 		return false
 	return await _board_driver()
@@ -88,14 +94,23 @@ func _check_walls(wheel: Node3D) -> bool:
 	var can_spawn := _yard.can.global_position
 	wheel.global_position = Vector3(0.0, 0.43, -7.35)
 	_player.global_position = Vector3(0.0, 0.12, -8.75)
+	_yard._update_interaction_hint()
+	var wheel_hidden := not _yard.controls_hint.contains("Pegar roda")
 	var wheel_result := _yard.apply_action(_player, Yard.Action.PICK_UP, TIRE_ID)
 	wheel.global_position = wheel_spawn
 	_yard.can.global_position = Vector3(12, 0.23, 59.7)
 	_player.global_position = Vector3(12, 0.12, 60.65)
+	_yard._update_interaction_hint()
+	var can_hidden := not _yard.controls_hint.contains("Pegar galão")
 	var can_result := _yard.apply_can_action(_player, Yard.CanAction.PICK_UP)
 	_yard.can.global_position = can_spawn
 	return _check(
-		wheel_result == Yard.Result.OUT_OF_REACH and can_result == Yard.CanResult.OUT_OF_REACH,
+		(
+			wheel_hidden
+			and can_hidden
+			and wheel_result == Yard.Result.OUT_OF_REACH
+			and can_result == Yard.CanResult.OUT_OF_REACH
+		),
 		"garage and station walls block interactions inside the reach radius",
 	)
 
@@ -105,7 +120,11 @@ func _board_driver() -> bool:
 	_seats.request_entry(VehicleSeats.DRIVER)
 	for _tick in 60:
 		if _seats.occupant(VehicleSeats.DRIVER) == 1:
-			return _check(_driver_faces_forward(), "driver faces the front of the wagon")
+			await _tree.physics_frame
+			return _check(
+				_driver_faces_forward() and _yard.controls_hint.is_empty(),
+				"driver faces forward and the interaction prompt is hidden while seated",
+			)
 		await _tree.physics_frame
 	return _check(false, "driver seat available")
 
@@ -183,24 +202,24 @@ func _service_station(spare: StringName) -> bool:
 
 func _refuel(arrival_fuel: float) -> bool:
 	_player.global_position = _yard.can.global_position + Vector3(-0.8, 0.0, 0)
-	await _press_interaction(KEY_R)
+	await _press_interaction(KEY_R, "R · Pegar galão")
 	if not _check(_yard.can.holder_peer == 1, "R picks up the station can"):
 		return false
 	_player.global_position = _yard.filler.global_position + Vector3(-0.9, -0.30, 0)
-	await _press_interaction(KEY_R)
+	await _press_interaction(KEY_R, "R · Abastecer")
 	if not _check(_yard.refueled and _seats.vehicle.fuel_tank.level_liters > arrival_fuel, "R refuels with the can"):
 		return false
-	await _press_interaction(KEY_X)
+	await _press_interaction(KEY_X, "X · Soltar galão")
 	return _check(_yard.can.location == Yard.Carryable.Location.GROUND, "X puts down the can")
 
 
 func _replace_wheel(spare: StringName) -> bool:
 	var old_wheel: Node3D = _yard._parts[TIRE_ID]
 	_player.global_position = _yard.socket.global_position + Vector3(-0.9, -0.22, 0)
-	await _press_interaction(KEY_R)
+	await _press_interaction(KEY_R, "R · Remover roda Aderente")
 	if not _check(_yard._held(1) == old_wheel, "R removes the installed wheel"):
 		return false
-	await _press_interaction(KEY_X)
+	await _press_interaction(KEY_X, "X · Soltar roda")
 	if not _check(old_wheel.location == Yard.Wheel.Location.GROUND, "X puts down the wheel"):
 		return false
 	var new_wheel: Node3D = _yard._parts[spare]
@@ -216,7 +235,14 @@ func _replace_wheel(spare: StringName) -> bool:
 	)
 
 
-func _press_interaction(key: Key) -> void:
+func _press_interaction(key: Key, expected_hint := "") -> void:
+	if not expected_hint.is_empty():
+		for _frame in 3:
+			await _tree.process_frame
+		if not _check(
+			_yard._hud.visible and _yard._hud.text.contains(expected_hint), "on-screen prompt: " + expected_hint
+		):
+			return
 	for pressed in [true, false]:
 		var event := InputEventKey.new()
 		event.physical_keycode = key

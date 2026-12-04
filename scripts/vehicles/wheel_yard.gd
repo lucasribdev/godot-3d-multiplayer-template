@@ -495,7 +495,9 @@ func _process(_delta: float) -> void:
 		var mounted := _installed()
 		var held := _held(local.get_multiplayer_authority())
 		var status := mounted.variant_name if mounted != null else "Vazio · carro freado"
-		_hud.text = "%s\nEncaixe dianteiro direito · %s" % [controls_hint, status]
+		_hud.text = "Encaixe dianteiro direito · %s" % status
+		if not controls_hint.is_empty():
+			_hud.text = controls_hint + "\n" + _hud.text
 		if held != null:
 			_hud.text += "    Na mão · %s" % held.variant_name
 		if Time.get_ticks_msec() < _notice_until:
