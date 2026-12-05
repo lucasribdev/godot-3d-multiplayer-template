@@ -49,6 +49,7 @@ const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 
 @export_category("Vehicle")
 @export var use_cabin_view := false
+@export var seated_animation: StringName = &"Idle"
 
 @export_category("Nickname")
 @export_range(0.0, 1.0, 0.01) var nickname_clearance: float = 0.2
@@ -201,7 +202,7 @@ func sit_in_vehicle(anchor: Marker3D, vehicle_rid: RID) -> void:
 		is_collecting = false
 		_server_pickup_animation_started_msec = -1
 		_last_requested_animation = &""
-		_body.play_animation_state(&"Idle")
+		_body.play_animation_state(seated_animation)
 	_vehicle_seat = anchor
 	if use_cabin_view and is_multiplayer_authority():
 		_spring_arm_offset.set_vehicle_view(anchor)
@@ -222,6 +223,8 @@ func leave_vehicle_at(point: Vector3, epoch: int) -> void:
 		_vehicle_camera_exclusion = RID()
 		collision_layer = _on_foot_collision.x
 		collision_mask = _on_foot_collision.y
+		if seated_animation != &"Idle":
+			_body.play_animation_state(&"Idle")
 	reset_physics_interpolation()
 
 
