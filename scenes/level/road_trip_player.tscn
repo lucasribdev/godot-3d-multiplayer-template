@@ -2,9 +2,15 @@
 
 [ext_resource type="PackedScene" path="res://scenes/level/player.tscn" id="1_player"]
 
+[ext_resource type="AnimationLibrary" path="res://assets/characters/player/animations/road_trip_seated.tres" id="2_seated"]
+
 [node name="RoadTripPlayer" instance=ExtResource("1_player")]
 walk_speed = 3.0
 sprint_speed = 4.75
 jump_velocity = 3.4
 allow_double_jump = false
 use_cabin_view = true
+seated_animation = &"road_trip/Seated"
+
+[node name="AnimationPlayer" parent="GodotRobot3D" index="3"]
+libraries/road_trip = ExtResource("2_seated")
