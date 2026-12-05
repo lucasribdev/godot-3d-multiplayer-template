@@ -6,22 +6,23 @@ signal join_pressed(nickname: String, skin: String, address: String)
 signal join_cancelled
 signal quit_pressed
 
-const SKIN_OPTIONS: Array[String] = ["Blue", "Yellow", "Green", "Red"]
+const SKIN_OPTIONS: Array[String] = ["blue", "yellow", "green", "red"]
+const SKIN_LABELS: Array[String] = ["Azul", "Amarelo", "Verde", "Vermelho"]
 const SAFE_AREA_MARGIN := 24.0
 
-@onready var skin_input: OptionButton = $MainContainer/MainMenu/Option2/SkinInput
-@onready var nick_input: LineEdit = $MainContainer/MainMenu/Option1/NickInput
-@onready var address_input: LineEdit = $MainContainer/MainMenu/Option3/AddressInput
-@onready var main_container: VBoxContainer = $MainContainer
-@onready var host_button: Button = $MainContainer/MainMenu/Buttons/Host
-@onready var join_button: Button = $MainContainer/MainMenu/Buttons/Join
-@onready var cancel_join_button: Button = $MainContainer/MainMenu/Buttons/CancelJoin
-@onready var connection_status: Label = $MainContainer/MainMenu/ConnectionStatus
+@onready var skin_input: OptionButton = $Card/Margin/MainContainer/MainMenu/Option2/SkinInput
+@onready var nick_input: LineEdit = $Card/Margin/MainContainer/MainMenu/Option1/NickInput
+@onready var address_input: LineEdit = $Card/Margin/MainContainer/MainMenu/Option3/AddressInput
+@onready var card: PanelContainer = $Card
+@onready var host_button: Button = $Card/Margin/MainContainer/MainMenu/Buttons/Host
+@onready var join_button: Button = $Card/Margin/MainContainer/MainMenu/Buttons/Join
+@onready var cancel_join_button: Button = $Card/Margin/MainContainer/MainMenu/Buttons/CancelJoin
+@onready var connection_status: Label = $Card/Margin/MainContainer/MainMenu/ConnectionStatus
 
 
 func _ready() -> void:
 	skin_input.clear()
-	for skin_name in SKIN_OPTIONS:
+	for skin_name in SKIN_LABELS:
 		skin_input.add_item(skin_name)
 	skin_input.select(0)
 	resized.connect(_update_responsive_layout)
@@ -73,18 +74,20 @@ func is_menu_visible() -> bool:
 
 
 func _update_responsive_layout() -> void:
-	if not main_container:
+	if not card:
 		return
 	var available_size := Vector2(
 		maxf(1.0, size.x - SAFE_AREA_MARGIN * 2.0), maxf(1.0, size.y - SAFE_AREA_MARGIN * 2.0)
 	)
-	var content_size := main_container.get_combined_minimum_size()
+	var content_size := card.get_combined_minimum_size()
 	if content_size.x <= 0.0 or content_size.y <= 0.0:
 		return
 	var scale_factor := minf(1.0, minf(available_size.x / content_size.x, available_size.y / content_size.y))
-	main_container.pivot_offset = main_container.size * 0.5
-	main_container.scale = Vector2.ONE * scale_factor
+	card.size = content_size
+	card.position = (size - card.size) * 0.5
+	card.pivot_offset = card.size * 0.5
+	card.scale = Vector2.ONE * scale_factor
 
 
 func get_skin() -> String:
-	return skin_input.get_item_text(skin_input.selected).to_lower()
+	return SKIN_OPTIONS[skin_input.selected]

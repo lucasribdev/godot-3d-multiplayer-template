@@ -67,7 +67,7 @@ theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 17
 theme_override_styles/normal = SubResource("StyleBoxFlat_input")
 theme_override_styles/focus = SubResource("StyleBoxFlat_input")
-placeholder_text = "Say to all..."
+placeholder_text = "Mensagem para a equipe…"
 max_length = 100
 keep_editing_on_text_submit = true
 

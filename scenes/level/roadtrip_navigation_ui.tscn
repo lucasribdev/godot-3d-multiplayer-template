@@ -3,17 +3,7 @@
 [ext_resource type="Script" path="res://scripts/level/road_trip_navigation.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/environment/navigation/paper_map.png" id="2_map"]
 [ext_resource type="AudioStream" path="res://assets/environment/navigation/garage_radio.wav" id="3_radio"]
-
-[sub_resource type="StyleBoxFlat" id="Style_Subtitle"]
-bg_color = Color(0.08, 0.068, 0.052, 0.9)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_left = 6
-corner_radius_bottom_right = 6
-content_margin_left = 16.0
-content_margin_right = 16.0
-content_margin_top = 11.0
-content_margin_bottom = 11.0
+[ext_resource type="Theme" path="res://assets/ui/road_trip_theme.tres" id="4_theme"]
 
 [node name="Navigation" type="CanvasLayer"]
 layer = 8
@@ -26,18 +16,98 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+theme = ExtResource("4_theme")
+
+[node name="Objective" type="PanelContainer" parent="HUD"]
+visible = false
+layout_mode = 0
+anchor_right = 0.33
+offset_left = 24.0
+offset_top = 22.0
+offset_right = -8.0
+offset_bottom = 22.0
+mouse_filter = 2
+
+[node name="Text" type="VBoxContainer" parent="HUD/Objective"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="HUD/Objective/Text"]
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+theme_override_font_sizes/font_size = 16
+text = "OBJETIVO"
+
+[node name="Line" type="Label" parent="HUD/Objective/Text"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Vehicle" type="PanelContainer" parent="HUD"]
+visible = false
+layout_mode = 0
+anchor_left = 0.73
+anchor_right = 1.0
+offset_top = 22.0
+offset_right = -24.0
+offset_bottom = 22.0
+mouse_filter = 2
+
+[node name="Text" type="VBoxContainer" parent="HUD/Vehicle"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="HUD/Vehicle/Text"]
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+theme_override_font_sizes/font_size = 16
+text = "PERUA"
+
+[node name="Line" type="Label" parent="HUD/Vehicle/Text"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
+[node name="Context" type="PanelContainer" parent="HUD"]
+visible = false
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 0.30
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -286.0
+offset_right = -6.0
+offset_bottom = -286.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Text" type="VBoxContainer" parent="HUD/Context"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Action" type="Label" parent="HUD/Context/Text"]
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+autowrap_mode = 3
+
+[node name="Notice" type="Label" parent="HUD/Context/Text"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
 
 [node name="Map" type="TextureRect" parent="HUD"]
 visible = false
 layout_mode = 0
-anchor_left = 1.0
-anchor_top = 1.0
+anchor_left = 0.69
+anchor_top = 0.46
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -473.0
-offset_top = -342.0
-offset_right = -22.0
-offset_bottom = -37.0
+offset_top = 8.0
+offset_right = -24.0
+offset_bottom = -68.0
 mouse_filter = 2
 texture = ExtResource("2_map")
 expand_mode = 1
@@ -46,40 +116,38 @@ stretch_mode = 5
 [node name="Controls" type="Label" parent="HUD"]
 visible = false
 layout_mode = 0
-anchor_left = 1.0
+anchor_left = 0.69
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -250.0
-offset_top = -37.0
-offset_right = -22.0
-offset_bottom = -10.0
+offset_top = -52.0
+offset_right = -24.0
+offset_bottom = -24.0
 mouse_filter = 2
-text = "M · Mapa    N · Rádio"
+text = "M · Mapa     N · Rádio"
 horizontal_alignment = 2
-theme_override_colors/font_outline_color = Color(0.04, 0.035, 0.02, 1)
-theme_override_constants/outline_size = 8
+theme_override_colors/font_outline_color = Color(0.04, 0.067, 0.075, 1)
+theme_override_constants/outline_size = 7
 
 [node name="Caption" type="PanelContainer" parent="HUD"]
 visible = false
 layout_mode = 0
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -332.0
-offset_top = 138.0
-offset_right = 332.0
-offset_bottom = 214.0
+anchor_left = 0.31
+anchor_top = 1.0
+anchor_right = 0.68
+anchor_bottom = 1.0
+offset_top = -52.0
+offset_bottom = -52.0
+grow_vertical = 0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Style_Subtitle")
+theme_type_variation = &"RadioPanel"
 
 [node name="Line" type="Label" parent="HUD/Caption"]
 layout_mode = 2
-mouse_filter = 2
-horizontal_alignment = 1
+horizontal_alignment = 0
 vertical_alignment = 1
 autowrap_mode = 3
-theme_override_colors/font_color = Color(1, 0.92, 0.74, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 18
 
 [node name="Radio" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("3_radio")

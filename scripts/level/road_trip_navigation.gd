@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Yard := preload("res://scripts/level/road_trip_yard.gd")
+const FuelHUD := preload("res://scripts/vehicles/fuel_yard_hud.gd")
 const RADIO_MESSAGE := (
 	"Se alguém estiver ouvindo, abasteçam no posto velho. Eu tô transmitindo perto da caixa-d’água azul. "
 	+ "Vou repetir a mensagem quando o gerador voltar."
@@ -11,8 +13,15 @@ var _caption_remaining := 0.0
 
 @onready var _map: TextureRect = $HUD/Map
 @onready var _controls: Label = $HUD/Controls
+@onready var _objective: Label = $HUD/Objective/Text/Line
+@onready var _objective_title: Label = $HUD/Objective/Text/Title
+@onready var _vehicle: Label = $HUD/Vehicle/Text/Line
+@onready var _vehicle_title: Label = $HUD/Vehicle/Text/Title
+@onready var _action: Label = $HUD/Context/Text/Action
+@onready var _notice: Label = $HUD/Context/Text/Notice
 @onready var _caption: Label = $HUD/Caption/Line
 @onready var _radio: AudioStreamPlayer = $Radio
+@onready var _yard: Yard = $"../WheelYard"
 @onready var _socket_label: Label3D = $"../Environment/Vehicle/SocketLabel"
 @onready var _filler_label: Label3D = $"../Environment/Vehicle/FuelFiller/Label"
 
@@ -29,7 +38,9 @@ func _process(delta: float) -> void:
 	_socket_label.visible = not inside_cabin
 	_filler_label.visible = not inside_cabin
 	var active: bool = available and not get_parent().is_camera_input_blocked()
+	_update_trip_ui(player if active else null)
 	_controls.visible = active
+	_controls.text = "M · Fechar mapa     N · Rádio" if _map.visible else "M · Mapa     N · Rádio"
 	_caption_remaining = maxf(0.0, _caption_remaining - delta)
 	_caption.get_parent().visible = active and _caption_remaining > 0.0
 	if not active:
@@ -38,6 +49,82 @@ func _process(delta: float) -> void:
 		_radio_delay -= delta
 		if _radio_delay <= 0.0:
 			_play_radio()
+
+
+func _update_trip_ui(player: Character) -> void:
+	var active := player != null and _yard.fuel_state_ready()
+	$HUD/Objective.visible = active
+	$HUD/Vehicle.visible = active and not _yard.completed
+	if not active:
+		$HUD/Context.hide()
+		return
+	_objective_title.text = "CHEGADA" if _yard.completed or _yard.waiting_for_group else "OBJETIVO"
+	_objective.text = _yard.objective_text()
+	if _yard.completed:
+		$HUD/Context.hide()
+		return
+	var seats := _yard.seats
+	var peer := player.get_multiplayer_authority()
+	var seat := seats.seat_of(peer)
+	_update_vehicle_status(seat, peer)
+	_action.text = _yard.controls_hint if not _yard.controls_hint.is_empty() else _seat_actions(player, seat)
+	_notice.text = seats.recent_notice() if seat != VehicleSeats.ON_FOOT else _yard.interaction_notice()
+	if _notice.text.is_empty() and seat == VehicleSeats.ON_FOOT:
+		_notice.text = seats.recent_notice()
+	_action.visible = not _action.text.is_empty()
+	_notice.visible = not _notice.text.is_empty()
+	$HUD/Context.visible = _action.visible or _notice.visible
+
+
+func _update_vehicle_status(seat: int, peer: int) -> void:
+	var tank := _yard.seats.vehicle.fuel_tank
+	var wheel := _yard._installed()
+	_vehicle_title.text = "PERUA"
+	if seat == VehicleSeats.DRIVER:
+		_vehicle_title.text = "CONDUTOR"
+	elif seat != VehicleSeats.ON_FOOT:
+		_vehicle_title.text = "PASSAGEIRO · BANCO %d" % (seat + 1)
+	_vehicle.text = (
+		"Combustível  %s / %s L\nRoda dianteira  %s"
+		% [
+			FuelHUD.format_liters(tank.level_liters),
+			FuelHUD.format_liters(tank.capacity_liters),
+			wheel.variant_name if wheel != null else "Faltando",
+		]
+	)
+	if _yard.can.holder_peer == peer:
+		_vehicle.text += "\nGalão na mão  %s L" % FuelHUD.format_liters(_yard.can.level_liters)
+
+
+func _seat_actions(player: Character, seat: int) -> String:
+	var seats := _yard.seats
+	var parked := seats.is_parked()
+	if seat == VehicleSeats.ON_FOOT:
+		var free_nearby := PackedStringArray()
+		for index in seats.anchors.size():
+			if parked and seats.occupant(index) == 0:
+				if player.global_position.distance_to(seats.anchors[index].global_position) <= VehicleSeats.ENTRY_RANGE:
+					free_nearby.append(str(index + 1))
+		return "%s · Embarcar" % " / ".join(free_nearby) if not free_nearby.is_empty() else ""
+	var actions := PackedStringArray()
+	if seat == VehicleSeats.DRIVER and seats.vehicle.required_wheel_installed:
+		if seats.vehicle.fuel_tank.level_liters > 0.0:
+			actions.append("W/S · Acelerar e dar ré")
+		actions.append("A/D · Virar   Espaço · Frear")
+	if parked:
+		actions.append("F · Desembarcar")
+		if seats.incoming_offer() != 0:
+			actions.append("G · Confirmar troca")
+		elif seat != VehicleSeats.DRIVER and seats.occupant(VehicleSeats.DRIVER) != 0:
+			actions.append("1 · Propor troca com o condutor")
+		elif seat == VehicleSeats.DRIVER:
+			var occupied := PackedStringArray()
+			for index in range(1, seats.anchors.size()):
+				if seats.occupant(index) != 0:
+					occupied.append(str(index + 1))
+			if not occupied.is_empty():
+				actions.append("%s · Propor troca" % " / ".join(occupied))
+	return "\n".join(actions)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

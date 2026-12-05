@@ -58,8 +58,8 @@ func refresh_players(players: Dictionary, local_peer_id: int) -> void:
 	for index in range(peer_ids.size()):
 		var peer_id := peer_ids[index]
 		var player_info: Dictionary = players.get(peer_id, {})
-		var nickname := Network.sanitize_nickname(str(player_info.get("nick", "")), "Player_" + str(peer_id))
-		var local_marker := " [color=#c7ccd4](you)[/color]" if peer_id == local_peer_id else ""
+		var nickname := Network.sanitize_nickname(str(player_info.get("nick", "")), "Jogador " + str(peer_id))
+		var local_marker := " [color=#c7ccd4](você)[/color]" if peer_id == local_peer_id else ""
 		players_label.append_text(
 			(
 				"[color=#a8adb5]>[/color] [b]%s[/b]%s [color=#9aa0a8]#%d[/color]"

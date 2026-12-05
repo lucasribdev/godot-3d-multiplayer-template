@@ -78,7 +78,7 @@ func _run_menu() -> void:
 			root.multiplayer.multiplayer_peer == null
 			and not menu.join_button.disabled
 			and not menu.cancel_join_button.visible
-			and menu.connection_status.text == "The host did not respond in time."
+			and menu.connection_status.text == "O anfitrião não respondeu a tempo."
 			and silent_host.get_available_packet_count() > 0
 		),
 		"client sends UDP and timeout closes the attempt and lets the user retry",
@@ -91,7 +91,7 @@ func _run_menu() -> void:
 		return
 	menu.cancel_join_button.pressed.emit()
 	if not _check(
-		root.multiplayer.multiplayer_peer == null and menu.connection_status.text == "Connection cancelled.",
+		root.multiplayer.multiplayer_peer == null and menu.connection_status.text == "Conexão cancelada.",
 		"cancel closes the retry and keeps the menu usable",
 	):
 		return

@@ -9,7 +9,7 @@ const FEED_VISIBLE_SECONDS: float = 6.0
 const FEED_FADE_SECONDS: float = 0.35
 const SAFE_AREA_MARGIN := 16.0
 const MIN_CHAT_WIDTH := 280.0
-const MAX_CHAT_WIDTH := 480.0
+const MAX_CHAT_WIDTH := 360.0
 const MAX_CHAT_HEIGHT := 268.0
 
 var chat_visible: bool = false

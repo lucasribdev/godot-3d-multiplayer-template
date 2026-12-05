@@ -301,7 +301,11 @@ func _press_interaction(key: Key, expected_hint := "") -> void:
 		for _frame in 3:
 			await _tree.process_frame
 		if not _check(
-			_yard._hud.visible and _yard._hud.text.contains(expected_hint), "on-screen prompt: " + expected_hint
+			(
+				_level.get_node("Navigation/HUD/Context/Text/Action").is_visible_in_tree()
+				and _level.get_node("Navigation/HUD/Context/Text/Action").text.contains(expected_hint)
+			),
+			"on-screen prompt: " + expected_hint,
 		):
 			return
 	for pressed in [true, false]:
