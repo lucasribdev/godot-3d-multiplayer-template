@@ -38,8 +38,9 @@ visible = false
 
 [node name="Landmarks" parent="Environment/RoadTrip" instance=ExtResource("9_landmarks")]
 
-[node name="Vehicle" parent="Environment"]
+[node name="Vehicle" parent="Environment" node_paths=PackedStringArray("slow_road")]
 position = Vector3(0, 0.56, 0)
+slow_road = NodePath("../RoadTrip/Surfaces/ShortDirt")
 
 [node name="Chassis" parent="Environment/Vehicle"]
 visible = false

@@ -13,6 +13,11 @@ var _yard: Yard
 var _seats: VehicleSeats
 var _road: Node3D
 var _player: Character
+var _start_tick: int
+var _split_tick: int
+var _merge_tick: int
+var _split_entry: Vector4
+var _split_fuel: float
 
 @onready var _tree := get_tree()
 
@@ -169,16 +174,22 @@ func _board_driver() -> bool:
 
 
 func _drive_route(branch: String, spare: StringName) -> bool:
+	_start_tick = Engine.get_physics_frames()
+	_split_tick = -1
+	_merge_tick = -1
 	if not await _start_trip() or not _check_layout():
 		return false
 	var car := _seats.vehicle
 	var route := _waypoints(branch)
+	var fork: Marker3D = _road.get_node("Anchors/Fork")
+	var merge: Marker3D = _road.get_node("Anchors/Merge")
 	var epoch: int = _seats._drive._pose_epoch
 	var index := 0
 	var length := 0.0
 	var previous := car.global_position
 	for _tick in 3600:
 		var position := car.global_position
+		_measure_route(car, fork, merge)
 		length += position.distance_to(previous)
 		previous = position
 		if not _yard.refueled and position.z >= 51.0:
@@ -186,7 +197,8 @@ func _drive_route(branch: String, spare: StringName) -> bool:
 				return false
 		var offset := route[index] - position
 		offset.y = 0
-		if offset.length() < 2.0:
+		var target_is_fork := route[index] == fork.global_position
+		if (target_is_fork and _split_tick >= 0) or (not target_is_fork and offset.length() < 2.0):
 			index += 1
 			if index == route.size():
 				_release_drive()
@@ -204,6 +216,16 @@ func _drive_route(branch: String, spare: StringName) -> bool:
 		_steer_toward(car, route[index])
 		await _tree.physics_frame
 	return _check(false, "%s stalled at waypoint %d by %s" % [branch, index, car.global_position])
+
+
+func _measure_route(car: Vehicle, fork: Marker3D, merge: Marker3D) -> void:
+	if _split_tick < 0 and fork.to_local(car.global_position).z >= 0.0:
+		_split_tick = Engine.get_physics_frames()
+		var position := fork.to_local(car.global_position)
+		_split_entry = Vector4(position.x, position.z, car.rotation.y, car.linear_velocity.dot(car.global_basis.z))
+		_split_fuel = car.fuel_tank.level_liters
+	if _merge_tick < 0 and merge.to_local(car.global_position).z >= 0.0:
+		_merge_tick = Engine.get_physics_frames()
 
 
 func _service_station(spare: StringName) -> bool:
@@ -323,6 +345,7 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 		return false
 	if not _check_result():
 		return false
+	_print_route_measurement(branch)
 	_seats.request_exit()
 	for _step in 60:
 		if not _player.is_in_vehicle:
@@ -335,6 +358,23 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 			return true
 		await _tree.physics_frame
 	return _check(false, "safe exit available at the common finish")
+
+
+func _print_route_measurement(branch: String) -> void:
+	var hz := float(Engine.physics_ticks_per_second)
+	print(
+		(
+			"P1 %s %s | segment %.3f s | full %.3f s | entry x/z/yaw/speed %s | entry %.4f L"
+			% [
+				branch,
+				_yard._result.wheel,
+				(_merge_tick - _split_tick) / hz,
+				(Engine.get_physics_frames() - _start_tick) / hz,
+				_split_entry,
+				_split_fuel,
+			]
+		),
+	)
 
 
 func _check_result() -> bool:

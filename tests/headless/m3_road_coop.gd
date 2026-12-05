@@ -274,7 +274,7 @@ func _drive_together() -> bool:
 
 
 func _finish_together() -> bool:
-	if not await _wait(func(): return _yard.refueled and _flag("duo-boarded"), "client refueled and reboarded"):
+	if not await _wait(func(): return _yard.refueled and _flag("duo-boarded"), "client refueled and opened the map"):
 		return false
 	if not await _drive_leg(_route_points(["Dirt", "Arrival"]), 7.0):
 		return false
@@ -290,7 +290,7 @@ func _finish_together() -> bool:
 	_mark("join-late")
 	if not await _wait(func(): return _flag("late-result"), "late client received the result", 12000):
 		return false
-	print("SMOKE two-player journey and identical result for host, client and late join")
+	print("SMOKE two-player journey, passenger map open while driving, and identical result for all peers")
 	return true
 
 
@@ -301,8 +301,12 @@ func _service_as_client() -> bool:
 		return false
 	if not await _refuel_from_client() or not await _board(1, false):
 		return false
+	_press_interaction(KEY_M)
+	var map := _level.get_node("Navigation/HUD/Map") as TextureRect
+	if not _check(map.visible, "seated passenger opened the map"):
+		return false
 	_mark("duo-boarded")
-	return await _check_copied_result("duo-arrived", 24000)
+	return await _check_copied_result("duo-arrived", 24000, map)
 
 
 func _check_late_result() -> bool:
@@ -311,7 +315,7 @@ func _check_late_result() -> bool:
 	return await _check_copied_result("late-result", 6500)
 
 
-func _check_copied_result(acknowledgment: String, timeout_ms: int) -> bool:
+func _check_copied_result(acknowledgment: String, timeout_ms: int, map: TextureRect = null) -> bool:
 	if not await _wait(
 		func(): return _yard.completed and _flag("result-ready"), "journey result replicated", timeout_ms
 	):
@@ -320,6 +324,8 @@ func _check_copied_result(acknowledgment: String, timeout_ms: int) -> bool:
 		JSON.stringify(_yard._result) == FileAccess.get_file_as_string(_control.path_join("result.json")),
 		"client received the same elapsed time, wheel and fuel as the host",
 	):
+		return false
+	if map != null and not _check(map.visible, "map stayed open to arrival"):
 		return false
 	_mark(acknowledgment)
 	return await _wait(func(): return _flag("closed"), "host completed the scenario", 15000)
