@@ -76,7 +76,11 @@ func _host() -> bool:
 	_mark("join-late")
 	if not await _wait(func(): return Network.players.size() == 4, "host and three clients registered"):
 		return false
-	if not await _board(0) or not await _wait(_four_occupants, "four different players used seats"):
+	if (
+		not await _contest_garage_wheel()
+		or not await _board(0, false)
+		or not await _wait(_four_occupants, "four different players used seats")
+	):
 		return false
 	return await _park_and_disembark()
 
@@ -136,8 +140,9 @@ func _client() -> bool:
 	if _duo:
 		return await _service_as_client()
 	if (
-		not _check(_tree.root.get_camera_3d() != null and _seats.anchors.size() == 4, "local camera and four seats")
-		or not await _board(SEATS[_role])
+		not await _join_garage_wheel_test()
+		or not _check(_tree.root.get_camera_3d() != null and _seats.anchors.size() == 4, "local camera and four seats")
+		or not await _board(SEATS[_role], _role != "alice")
 	):
 		return false
 	if not await _wait(
@@ -153,6 +158,79 @@ func _client() -> bool:
 	):
 		return false
 	return await _wait(func(): return _flag("closed"), "host completed the scenario")
+
+
+func _contest_garage_wheel() -> bool:
+	var wheel: Node3D = _yard._parts[TIRE_ID]
+	var host_player := _yard._actor(1)
+	host_player.global_position = wheel.global_position + Vector3(-0.9, -0.33, 0)
+	if not await _wait_for_interaction_pose(wheel, "wheel-contest"):
+		return false
+	var remote := _yard._actor(int(FileAccess.get_file_as_string(_control.path_join("contest-peer"))))
+	if not _check(
+		remote != null and host_player.get_inventory() == null and remote.get_inventory() == null, "no loadout"
+	):
+		return false
+	# Allow the repositioned player to settle before recording the server's last accepted animation.
+	await _tree.create_timer(0.35).timeout
+	var animation_sequence := remote._animation_sequence
+	var pickup_msec := remote._last_server_pickup_request_msec
+	_mark("contest-start")
+	_yard._submit_action(Yard.Action.PICK_UP, TIRE_ID)
+	if not await _wait(
+		func(): return _flag("contest-requested") and wheel.holder_peer > 0, "both contenders requested"
+	):
+		return false
+	await _tree.create_timer(0.2).timeout
+	if not _check(
+		(
+			_yard._part_versions[TIRE_ID] == 1
+			and wheel.holder_peer in [1, remote.get_multiplayer_authority()]
+			and remote._animation_sequence == animation_sequence
+			and remote._last_server_pickup_request_msec == pickup_msec
+		),
+		"one wheel winner and the host rejected legacy animation and pickup",
+	):
+		return false
+	return await _finish_wheel_contest(wheel)
+
+
+func _finish_wheel_contest(wheel: Node3D) -> bool:
+	_mark("contest-resolved")
+	if not await _wait(func(): return _flag("contest-observed"), "client saw the exclusive holder"):
+		return false
+	if wheel.holder_peer == 1:
+		_yard._submit_action(Yard.Action.DROP, TIRE_ID)
+	if not await _wait(func(): return wheel.holder_peer == 0, "winner dropped the garage wheel"):
+		return false
+	print("SMOKE one RoadTrip wheel winner, no legacy loadout, and host rejected legacy requests")
+	_mark("contest-done")
+	return true
+
+
+func _join_garage_wheel_test() -> bool:
+	if _role == "alice":
+		var player := _yard._actor(_local_peer)
+		var wheel: Node3D = _yard._parts[TIRE_ID]
+		if not _check(player.get_inventory() == null, "client spawned without a legacy inventory"):
+			return false
+		_mark("contest-peer", str(_local_peer))
+		if not await _move_client_to(wheel.global_position + Vector3(0.9, -0.33, 0), "wheel-contest"):
+			return false
+		if not await _wait(func(): return _flag("contest-start"), "host opened the wheel contest"):
+			return false
+		player.request_animation_state.rpc_id(1, &"Attack1")
+		player.request_pickup.rpc_id(1)
+		_yard._request_action.rpc_id(1, Yard.Action.PICK_UP, TIRE_ID, 0)
+		_mark("contest-requested")
+		if not await _wait(
+			func(): return _flag("contest-resolved") and wheel.holder_peer > 0, "contested wheel resolved"
+		):
+			return false
+		_mark("contest-observed")
+		if wheel.holder_peer == _local_peer:
+			_press_interaction(KEY_X)
+	return await _wait(func(): return _flag("contest-done"), "garage wheel contest complete")
 
 
 func _observe_swap() -> bool:

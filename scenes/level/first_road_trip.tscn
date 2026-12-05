@@ -17,8 +17,15 @@
 [node name="Level" node_paths=PackedStringArray("spawn_center") instance=ExtResource("1_yard")]
 player_scene = ExtResource("8_driver")
 auto_start_dedicated_on_headless = true
+legacy_gameplay_enabled = false
 spawn_center = NodePath("Environment/RoadTrip/Anchors/PlayerStart")
 spawn_radius = 3.4
+
+[node name="ItemMultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray()
+
+[node name="InventoryUI" parent="."]
+process_mode = 4
 
 [node name="Environment" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)

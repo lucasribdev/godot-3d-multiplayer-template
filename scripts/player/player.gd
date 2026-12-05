@@ -65,6 +65,7 @@ const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 @export var red_texture: CompressedTexture2D
 
 var player_inventory: PlayerInventory
+var legacy_gameplay_enabled := true
 var gravity = ProjectSettings.get_setting("physics/3d/default_gravity")
 var can_double_jump = true
 var has_double_jumped = false
@@ -125,7 +126,7 @@ func _enter_tree():
 
 
 func _ready():
-	if multiplayer.is_server():
+	if legacy_gameplay_enabled and multiplayer.is_server():
 		player_inventory = PlayerInventory.new()
 		_add_starting_items()
 		call_deferred("_sync_equipment_appearance")
@@ -140,7 +141,7 @@ func _ready():
 	nickname.visible = true
 	_set_nickname_height(BASE_NICKNAME_HEIGHT)
 	call_deferred("_update_nickname_height")
-	if not multiplayer.is_server():
+	if legacy_gameplay_enabled and not multiplayer.is_server():
 		call_deferred("_request_equipment_appearance")
 	if is_multiplayer_authority() and _spring_arm_offset:
 		_pickup_area_camera_yaw_offset = wrapf(
@@ -265,14 +266,15 @@ func _physics_process(delta):
 		_request_animation(_body.get_movement_animation(velocity))
 		return
 
-	if Input.is_action_just_pressed("pickup") and is_on_floor() and _has_collectible_item_in_front():
-		is_collecting = true
-		_request_animation(&"Emote2", true)
-		return
+	if legacy_gameplay_enabled:
+		if Input.is_action_just_pressed("pickup") and is_on_floor() and _has_collectible_item_in_front():
+			is_collecting = true
+			_request_animation(&"Emote2", true)
+			return
 
-	if Input.is_action_just_pressed("attack") and is_on_floor():
-		_start_attack()
-		return
+		if Input.is_action_just_pressed("attack") and is_on_floor():
+			_start_attack()
+			return
 
 	if is_on_floor():
 		can_double_jump = true
@@ -292,7 +294,7 @@ func _physics_process(delta):
 
 	_move()
 	var collided = move_and_slide()
-	if collided:
+	if legacy_gameplay_enabled and collided:
 		_push_collided_items()
 
 	_request_animation(_body.get_movement_animation(velocity))
@@ -322,8 +324,12 @@ func _on_animation_finished(animation_name: StringName) -> void:
 			is_collecting = false
 
 
+func _allows_animation(state: StringName) -> bool:
+	return ALLOWED_ANIMATION_STATES.has(state) and (legacy_gameplay_enabled or state not in [&"Attack1", &"Emote2"])
+
+
 func _request_animation(state: StringName, restart: bool = false) -> void:
-	if not ALLOWED_ANIMATION_STATES.has(state):
+	if not _allows_animation(state):
 		return
 	if not restart and _last_requested_animation == state:
 		return
@@ -339,7 +345,7 @@ func _request_animation(state: StringName, restart: bool = false) -> void:
 func request_animation_state(state: StringName) -> void:
 	if is_in_vehicle or not multiplayer.is_server() or not _is_owner_request():
 		return
-	if not ALLOWED_ANIMATION_STATES.has(state):
+	if not _allows_animation(state):
 		return
 	if not _server_consume_animation_request_token():
 		return
@@ -385,12 +391,9 @@ func sync_animation_state(state: StringName, sequence: int) -> void:
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id != 1 and not (sender_id == 0 and multiplayer.is_server()):
 		return
-	if sequence <= _last_applied_animation_sequence:
+	if sequence <= _last_applied_animation_sequence or not _allows_animation(state):
 		return
 	_last_applied_animation_sequence = sequence
-
-	if not ALLOWED_ANIMATION_STATES.has(state):
-		return
 
 	# The owner already played the input-driven state immediately.
 	if is_multiplayer_authority():
@@ -513,6 +516,8 @@ func _set_mesh_texture(mesh_instance: MeshInstance3D, texture: CompressedTexture
 
 @rpc("any_peer", "call_local", "reliable")
 func sync_inventory_to_owner(inventory_data: Dictionary):
+	if not legacy_gameplay_enabled:
+		return
 	var sender_id = multiplayer.get_remote_sender_id()
 	if sender_id != 1 and not (sender_id == 0 and multiplayer.is_server()):
 		return
@@ -535,7 +540,7 @@ func sync_inventory_to_owner(inventory_data: Dictionary):
 
 @rpc("any_peer", "call_local", "reliable")
 func request_move_item(from_slot: int, to_slot: int, quantity: int = -1):
-	if not multiplayer.is_server():
+	if not legacy_gameplay_enabled or not multiplayer.is_server():
 		return
 
 	var requesting_client = multiplayer.get_remote_sender_id()
@@ -575,7 +580,7 @@ func request_move_item(from_slot: int, to_slot: int, quantity: int = -1):
 
 @rpc("any_peer", "call_local", "reliable")
 func request_add_item(item_id: String, quantity: int = 1):
-	if not multiplayer.is_server():
+	if not legacy_gameplay_enabled or not multiplayer.is_server():
 		return
 
 	var requesting_client = multiplayer.get_remote_sender_id()
@@ -606,7 +611,7 @@ func request_add_item(item_id: String, quantity: int = 1):
 
 
 func request_add_single_item(item_id: String) -> bool:
-	if not multiplayer.is_server():
+	if not legacy_gameplay_enabled or not multiplayer.is_server():
 		return false
 
 	if player_inventory == null:
@@ -627,7 +632,7 @@ func request_add_single_item(item_id: String) -> bool:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_remove_item(item_id: String, quantity: int = 1):
-	if not multiplayer.is_server():
+	if not legacy_gameplay_enabled or not multiplayer.is_server():
 		return
 
 	var requesting_client = multiplayer.get_remote_sender_id()
@@ -657,6 +662,8 @@ func request_remove_item(item_id: String, quantity: int = 1):
 
 @rpc("authority", "call_local", "reliable")
 func add_world_item(scene_path: String, player_position: Vector3) -> void:
+	if not legacy_gameplay_enabled:
+		return
 	var item_container = get_node_or_null("/root/Level/Environment/ItemContainer")
 	if not item_container:
 		push_warning("ItemContainer not found at /root/Level/Environment/ItemContainer")
@@ -681,7 +688,7 @@ func get_inventory() -> PlayerInventory:
 
 
 func _sync_inventory_to_owner() -> void:
-	if not multiplayer.is_server() or not player_inventory:
+	if not legacy_gameplay_enabled or not multiplayer.is_server() or not player_inventory:
 		return
 	var owner_id = get_multiplayer_authority()
 	if owner_id == 1:
@@ -692,7 +699,7 @@ func _sync_inventory_to_owner() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_equip_item(from_slot: int, item_type: Item.ItemType) -> void:
-	if not multiplayer.is_server() or not _is_owner_request():
+	if not legacy_gameplay_enabled or not multiplayer.is_server() or not _is_owner_request():
 		return
 	if not player_inventory or not player_inventory.is_slot_active(from_slot):
 		return
@@ -705,7 +712,7 @@ func request_equip_item(from_slot: int, item_type: Item.ItemType) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_unequip_item(item_type: Item.ItemType, destination_slot: int = -1) -> void:
-	if not multiplayer.is_server() or not _is_owner_request():
+	if not legacy_gameplay_enabled or not multiplayer.is_server() or not _is_owner_request():
 		return
 	if not player_inventory:
 		return
@@ -726,7 +733,7 @@ func _is_owner_request() -> bool:
 
 
 func _sync_equipment_appearance() -> void:
-	if not multiplayer.is_server() or not player_inventory:
+	if not legacy_gameplay_enabled or not multiplayer.is_server() or not player_inventory:
 		return
 	var weapon_id := player_inventory.equipped_weapon.item_id
 	var hat_id := player_inventory.equipped_hat.item_id
@@ -745,7 +752,7 @@ func _request_equipment_appearance() -> void:
 
 @rpc("any_peer", "reliable")
 func request_equipment_appearance() -> void:
-	if not multiplayer.is_server() or not player_inventory:
+	if not legacy_gameplay_enabled or not multiplayer.is_server() or not player_inventory:
 		return
 	var requester_id := multiplayer.get_remote_sender_id()
 	if requester_id <= 0:
@@ -767,6 +774,8 @@ func _sync_equipment_appearance_to_peer(peer_id: int) -> void:
 
 @rpc("any_peer", "reliable")
 func sync_equipment_appearance(weapon_id: String, hat_id: String, backpack_id: String) -> void:
+	if not legacy_gameplay_enabled:
+		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender != 1 and not (sender == 0 and multiplayer.is_server()):
 		return
@@ -896,6 +905,8 @@ func _add_starting_items():
 
 
 func pickup() -> void:
+	if not legacy_gameplay_enabled:
+		return
 	if multiplayer.is_server():
 		request_pickup()
 	else:
@@ -904,7 +915,7 @@ func pickup() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_pickup() -> void:
-	if is_in_vehicle or not multiplayer.is_server() or not _is_owner_request():
+	if not legacy_gameplay_enabled or is_in_vehicle or not multiplayer.is_server() or not _is_owner_request():
 		return
 	var now := Time.get_ticks_msec()
 	if now - _last_server_pickup_request_msec < PICKUP_REQUEST_COOLDOWN_MSEC:
@@ -952,6 +963,8 @@ func _get_collectible_items_in_front() -> Array[ItemRigidBody3D]:
 
 @rpc("any_peer", "call_local", "reliable")
 func apply_force_to_server_object(object_name: String, normal: Vector3) -> void:
+	if not legacy_gameplay_enabled:
+		return
 	var object_node = get_node_or_null("/root/Level/Environment/ItemContainer")
 	if object_node:
 		for n in object_node.get_children():

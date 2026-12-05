@@ -6,6 +6,7 @@ const MAX_NICKNAME_HEIGHT := 8.0
 
 @export var player_scene: PackedScene
 @export var auto_start_dedicated_on_headless := true
+@export var legacy_gameplay_enabled := true
 @export var spawn_center: Marker3D
 @export var spawn_radius := 10.0
 
@@ -47,7 +48,7 @@ func _ready():
 	pause_menu.main_menu_pressed.connect(_on_pause_main_menu_pressed)
 	pause_menu.quit_pressed.connect(_on_pause_quit_pressed)
 
-	if inventory_ui:
+	if legacy_gameplay_enabled and inventory_ui:
 		inventory_ui.inventory_closed.connect(_on_inventory_closed)
 
 	if multiplayer_chat:
@@ -107,7 +108,7 @@ func _reset_session_ui() -> void:
 
 func _on_player_connected(peer_id, player_info):
 	var player = _add_player(peer_id, player_info)
-	if multiplayer.is_server() and player:
+	if legacy_gameplay_enabled and multiplayer.is_server() and player:
 		player.call_deferred("_sync_inventory_to_owner")
 	if multiplayer.is_server():
 		if peer_id != 1:
@@ -176,6 +177,7 @@ func _add_player(id: int, player_info: Dictionary) -> Character:
 	var player = player_scene.instantiate()
 	player.name = str(id)
 	player.position = get_spawn_point(id)
+	player.legacy_gameplay_enabled = legacy_gameplay_enabled
 	players_container.add_child(player, true)
 
 	var nick = Network.sanitize_nickname(str(player_info.get("nick", "")), "Player_" + str(id))
@@ -239,6 +241,8 @@ func _input(event):
 		toggle_chat()
 	elif chat_visible and multiplayer_chat.message.has_focus():
 		pass
+	elif not legacy_gameplay_enabled:
+		return
 	elif event.is_action_pressed("inventory"):
 		toggle_inventory()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_F1:
@@ -291,7 +295,7 @@ func _sanitize_chat_message(message_text: String) -> String:
 
 
 func toggle_inventory():
-	if main_menu.is_menu_visible() or is_gameplay_input_blocked():
+	if not legacy_gameplay_enabled or main_menu.is_menu_visible() or is_gameplay_input_blocked():
 		return
 
 	var local_player = _get_local_player()
