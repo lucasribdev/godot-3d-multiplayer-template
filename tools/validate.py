@@ -148,6 +148,7 @@ def vehicle_session(engine, logs, control, env, scenario):
         "fuel_playable": "m2_fuel_coop",
         "road_playable": "m3_road_coop",
         "road_duo": "m3_road_coop",
+        "human_carry": "m5_human_carry",
     }.get(scenario, "m0_remote")
     args = [] if scenario == "seats" else [scenario]
 
@@ -179,9 +180,9 @@ def vehicle_session(engine, logs, control, env, scenario):
         start("server")
         await_event(*processes["server"], "server-ready")
         first_clients = ("driver", "observer") if scene == "m0_remote" else ("alice", "bob")
-        for role in first_clients[:1] if scenario == "road_duo" else first_clients:
+        for role in first_clients[:1] if scenario in ("road_duo", "human_carry") else first_clients:
             start(role)
-        if scenario.endswith("playable") or scenario == "road_duo":
+        if scenario.endswith("playable") or scenario in ("road_duo", "human_carry"):
             wait_flag("join-late", timeout=50 if scenario == "road_duo" else 20)
             start("late")
         if scenario == "playable":
@@ -259,7 +260,7 @@ def validate(logs):
                 print(log.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
             for scenario in (
-                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable", "road_playable", "road_duo",
+                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable", "road_playable", "road_duo", "human_carry",
             ):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
 

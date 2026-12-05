@@ -6,6 +6,7 @@ const SAMPLE_TICKS := 30
 const TEST_POSITION := Vector3(-15.0, 0.2, 10.0)
 
 var _player: Character
+var _jump_clips: Dictionary[StringName, bool]
 
 
 func _ready() -> void:
@@ -38,7 +39,7 @@ func _run() -> void:
 	_player.global_position = TEST_POSITION
 	for _tick in 50:
 		await get_tree().physics_frame
-	if not _check(_player.is_on_floor(), "character landed in the garage yard"):
+	if not _check(_player.is_on_floor(), "character landed in the garage yard") or not _check_first_person():
 		return
 
 	var walk: float = await _sample_speed(false)
@@ -48,7 +49,14 @@ func _run() -> void:
 
 	var jump_height: float = await _sample_jump()
 	if not _check(
-		jump_height >= 0.50 and jump_height <= 0.70 and not _player.has_double_jumped and _player.is_on_floor(),
+		(
+			jump_height >= 0.50
+			and jump_height <= 0.70
+			and not _player.has_double_jumped
+			and _player.is_on_floor()
+			and _jump_clips.has(&"Jump")
+			and _jump_clips.has(&"Fall")
+		),
 		"jump stays low and a second press in midair does not boost it",
 	):
 		return
@@ -66,6 +74,13 @@ func _sample_speed(running: bool) -> float:
 	Input.action_press("move_forward")
 	for _tick in SAMPLE_TICKS:
 		await get_tree().physics_frame
+	var animation := _player._body.animation_player as AnimationPlayer
+	var expected := &"Run" if running else &"Walk"
+	var speed := -4.75 / 3.6 if running else -3.0 / 1.55
+	_check(
+		animation.current_animation == expected and is_equal_approx(animation.get_playing_speed(), speed),
+		"the human gait clip matches the movement speed",
+	)
 	var offset := _player.global_position - start
 	Input.action_release("move_forward")
 	Input.action_release("shift")
@@ -79,6 +94,7 @@ func _sample_jump() -> float:
 	Input.action_press("jump")
 	for tick in 80:
 		await get_tree().physics_frame
+		_jump_clips[_player._body.animation_player.current_animation] = true
 		peak = maxf(peak, _player.global_position.y)
 		match tick:
 			1, 13:
@@ -89,6 +105,27 @@ func _sample_jump() -> float:
 			break
 	Input.action_release("jump")
 	return peak - start_height
+
+
+func _check_first_person() -> bool:
+	var view := _player._spring_arm_offset
+	var rig := _player.part_grip.get_parent().get_parent()
+	var arms := rig.get_node("RoadTrip_Bracos") as MeshInstance3D
+	view._set_perspective(true)
+	var local_mask := (
+		view._first_person_anchor.name == &"Eyes"
+		and arms.is_visible_in_tree()
+		and _player.first_person_hidden_meshes.size() == 2
+		and _player.first_person_hidden_meshes.all(func(mesh: MeshInstance3D): return not mesh.is_visible_in_tree())
+	)
+	view._set_perspective(false)
+	return _check(
+		(
+			local_mask
+			and _player.first_person_hidden_meshes.all(func(mesh: MeshInstance3D): return mesh.is_visible_in_tree())
+		),
+		"the human's eyes and local mask preserve arms and restore head/body in third person",
+	)
 
 
 func _check(ok: bool, detail: String) -> bool:

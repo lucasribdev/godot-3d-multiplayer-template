@@ -469,7 +469,7 @@ func _apply_occupants() -> void:
 	for seat in SEAT_COUNT:
 		var player := _player(occupant(seat))
 		if is_instance_valid(player):
-			player.sit_in_vehicle(anchors[seat], vehicle.get_rid())
+			player.sit_in_vehicle(anchors[seat], vehicle.get_rid(), seat == DRIVER)
 
 
 func _player(peer_id: int) -> Character:
