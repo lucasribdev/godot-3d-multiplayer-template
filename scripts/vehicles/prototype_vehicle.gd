@@ -7,7 +7,10 @@ const REVERSE_SPEED := 4.0
 const BRAKE_FORCE := 28.0
 const MAX_STEER := 0.49
 const SHIFT_SPEED := 0.65
+const ROAD_EDGE_BLEND := 2.0
 const FuelTank := preload("res://scripts/vehicles/vehicle_fuel_tank.gd")
+
+@export var slow_road: CSGPolygon3D
 
 # The M0 vehicle is complete by default. The modular yard controls this gate.
 var required_wheel_installed := true:
@@ -15,6 +18,8 @@ var required_wheel_installed := true:
 		required_wheel_installed = value
 		if not value:
 			set_drive_command(0.0, 1.0, 0.0)
+
+var slow_road_forward_speed := FORWARD_SPEED
 
 var _traction_wheels: Array[VehicleWheel3D] = []
 
@@ -54,7 +59,7 @@ func set_drive_command(throttle: float, brake: float, steer: float) -> void:
 	throttle = clampf(throttle, -1.0, 1.0)
 	var brake_amount := clampf(brake, 0.0, 1.0)
 	var forward_speed := linear_velocity.dot(global_transform.basis.z)
-	var speed_limit := FORWARD_SPEED if throttle >= 0.0 else REVERSE_SPEED
+	var speed_limit := _forward_speed_at_position() if throttle > 0.0 else REVERSE_SPEED
 	var force_limit := FORWARD_FORCE if throttle >= 0.0 else REVERSE_FORCE
 	var speed_in_drive_direction := forward_speed * signf(throttle)
 	var traction := 1.0 - smoothstep(speed_limit * 0.7, speed_limit, speed_in_drive_direction)
@@ -67,3 +72,20 @@ func set_drive_command(throttle: float, brake: float, steer: float) -> void:
 	engine_force = throttle * force_limit * traction if can_apply_power else 0.0
 	var steering_scale := lerpf(1.0, 0.58, minf(absf(forward_speed) / FORWARD_SPEED, 1.0))
 	steering = -clampf(steer, -1.0, 1.0) * MAX_STEER * steering_scale
+
+
+func _forward_speed_at_position() -> float:
+	if slow_road == null or slow_road_forward_speed >= FORWARD_SPEED:
+		return FORWARD_SPEED
+	var local := slow_road.to_local(global_position)
+	var point := Vector2(local.x, local.y)
+	var polygon := slow_road.polygon
+	if not Geometry2D.is_point_in_polygon(point, polygon):
+		return FORWARD_SPEED
+	var distance := ROAD_EDGE_BLEND
+	for index in polygon.size():
+		var closest := Geometry2D.get_closest_point_to_segment(
+			point, polygon[index], polygon[(index + 1) % polygon.size()]
+		)
+		distance = minf(distance, point.distance_to(closest))
+	return lerpf(FORWARD_SPEED, slow_road_forward_speed, smoothstep(0.0, ROAD_EDGE_BLEND, distance))

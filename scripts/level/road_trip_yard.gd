@@ -1,8 +1,13 @@
 extends "res://scripts/vehicles/fuel_yard.gd"
 
+const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
+const SLICK_WHEEL_ID := &"roadtrip_slick"
+const SLICK_DIRT_SPEED := 3.2
+
 @export var finish_marker: Marker3D
 
 var refueled := false
+var waiting_for_group := false
 var completed: bool:
 	get:
 		return not _result.is_empty()
@@ -101,6 +106,14 @@ func _refuel(actor: Character) -> CanResult:
 	return result
 
 
+func _refresh_socket() -> void:
+	super()
+	var wheel := _installed()
+	seats.vehicle.slow_road_forward_speed = (
+		SLICK_DIRT_SPEED if wheel != null and wheel.piece_id == SLICK_WHEEL_ID else Vehicle.FORWARD_SPEED
+	)
+
+
 func _recover_holders() -> void:
 	super()
 	for piece: Wheel in _parts.values():
@@ -127,21 +140,41 @@ func _physics_process(delta: float) -> void:
 		return
 	if _trip_start_msec < 0:
 		_trip_start_msec = Time.get_ticks_msec()
-	if not refueled or not seats.vehicle.required_wheel_installed or seats.occupant(VehicleSeats.DRIVER) == 0:
-		return
-	var offset := finish_marker.to_local(seats.vehicle.global_position)
-	if seats.is_parked() and absf(offset.x) <= 4.8 and offset.y >= 0.0 and offset.y <= 2.0:
-		if offset.z >= 0.0 and offset.z <= 11.0:
-			var wheel := _installed()
-			if wheel != null:
-				_publish_journey(
-					true,
-					{
-						"elapsed_msec": Time.get_ticks_msec() - _trip_start_msec,
-						"fuel_liters": seats.vehicle.fuel_tank.level_liters,
-						"wheel": wheel.variant_name,
-					}
-				)
+	var wheel := _installed()
+	var parked_at_finish := (
+		refueled
+		and wheel != null
+		and seats.vehicle.required_wheel_installed
+		and seats.occupant(VehicleSeats.DRIVER) != 0
+		and seats.is_parked()
+		and _in_finish_zone(seats.vehicle.global_position)
+	)
+	if parked_at_finish and _group_at_finish():
+		_publish_journey(
+			true,
+			{
+				"elapsed_msec": Time.get_ticks_msec() - _trip_start_msec,
+				"fuel_liters": seats.vehicle.fuel_tank.level_liters,
+				"wheel": wheel.variant_name,
+			},
+		)
+	elif waiting_for_group != parked_at_finish:
+		_publish_journey(refueled, {}, parked_at_finish)
+
+
+func _in_finish_zone(point: Vector3) -> bool:
+	var offset := finish_marker.to_local(point)
+	return absf(offset.x) <= 4.8 and offset.y >= 0.0 and offset.y <= 2.0 and offset.z >= 0.0 and offset.z <= 11.0
+
+
+func _group_at_finish() -> bool:
+	for peer in Network.players:
+		if seats.seat_of(peer) != VehicleSeats.ON_FOOT:
+			continue
+		var actor := _actor(peer)
+		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not _in_finish_zone(actor.global_position):
+			return false
+	return true
 
 
 func _process(delta: float) -> void:
@@ -156,6 +189,8 @@ func _process(delta: float) -> void:
 	var car := seats.vehicle
 	if completed:
 		_objective.text = _format_result()
+	elif waiting_for_group:
+		_objective.text = "Aguardando o grupo · embarque ou venha para a área depois do marco"
 	elif car.fuel_tank.level_liters <= 0.0:
 		_objective.text = "Tanque vazio · use o galão se estiver ao alcance ou volte ao menu para recomeçar"
 	elif not car.required_wheel_installed:
@@ -184,23 +219,24 @@ func _format_result() -> String:
 func _send_joining_state(peer: int, info: Dictionary) -> void:
 	super(peer, info)
 	if multiplayer.is_server() and peer != 1:
-		_receive_journey.rpc_id(peer, refueled, _result)
+		_receive_journey.rpc_id(peer, refueled, _result, waiting_for_group)
 
 
 func _reset_parts() -> void:
 	super()
 	controls_hint = ""
 	_trip_start_msec = -1
-	_receive_journey(false, {})
+	_receive_journey(false, {}, false)
 
 
-func _publish_journey(has_refueled: bool, result: Dictionary) -> void:
-	_receive_journey(has_refueled, result)
+func _publish_journey(has_refueled: bool, result: Dictionary, waiting := false) -> void:
+	_receive_journey(has_refueled, result, waiting)
 	if not multiplayer.get_peers().is_empty():
-		_receive_journey.rpc(has_refueled, result)
+		_receive_journey.rpc(has_refueled, result, waiting)
 
 
 @rpc("authority", "reliable")
-func _receive_journey(has_refueled: bool, result: Dictionary) -> void:
+func _receive_journey(has_refueled: bool, result: Dictionary, waiting: bool) -> void:
 	refueled = has_refueled
 	_result = result
+	waiting_for_group = waiting

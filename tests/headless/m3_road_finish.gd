@@ -1,0 +1,196 @@
+extends Node
+
+const ROAD_TRIP := preload("res://scenes/level/first_road_trip.tscn")
+const Yard := preload("res://scripts/level/road_trip_yard.gd")
+const INSIDE_BOB := Vector3(3.5, 0.1, 167)
+const INSIDE_LATE := Vector3(-3.5, 0.1, 165)
+const OUTSIDE_BOB := Vector3(3.8, 0.1, 153.5)
+const OUTSIDE_LATE := Vector3(3.8, 0.1, 156)
+
+var _control: String
+var _level: Node3D
+var _yard: Yard
+var _seats: VehicleSeats
+var _local: Character
+
+@onready var _tree := get_tree()
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var role := args[1]
+	_control = args[2]
+	_level = ROAD_TRIP.instantiate()
+	_level.auto_start_dedicated_on_headless = role == "server"
+	_tree.root.add_child(_level)
+	_tree.current_scene = _level
+	_yard = _level.get_node("WheelYard")
+	_seats = _level.vehicle_seats
+	if role == "server":
+		if not await _run_host():
+			return
+	elif not await _run_client(role):
+		return
+	Network.leave_game()
+	await _tree.process_frame
+	_tree.quit()
+
+
+func _run_host() -> bool:
+	if not _check(multiplayer.multiplayer_peer is ENetMultiplayerPeer, "dedicated RoadTrip started"):
+		return false
+	print("SMOKE server-ready")
+	if not await _wait(func(): return Network.players.size() == 2, "first two players registered"):
+		return false
+	_mark("join-late")
+	if not await _wait(func(): return Network.players.size() == 3 and not Network.players.has(1), "no ghost host"):
+		return false
+	# The full journeys exercise service. Put this isolated test directly at the finish.
+	var wheel: Yard.Wheel = _yard._parts[&"yard_wheel_01"]
+	wheel.place(Yard.Wheel.Location.INSTALLED, _yard.socket.global_transform)
+	_yard._publish_change(wheel)
+	_yard._publish_journey(true, {})
+	_seats._drive.teleport(Transform3D(Basis.IDENTITY, Vector3(0, 0.56, 164)))
+	_mark("ready")
+	if not await _hold_arrival_for_walkers():
+		return false
+	return await _verify_shared_finish()
+
+
+func _verify_shared_finish() -> bool:
+	if not await _wait(
+		func(): return _yard.completed and Network.players.size() == 2, "disconnect re-evaluates arrival"
+	):
+		return false
+	print("SMOKE dedicated waited for outside peers, counted a returning walker and re-evaluated disconnect")
+	if not await _wait(func(): return _flag("driver-result") and _flag("walker-result"), "shared finish result"):
+		return false
+	_mark("result-confirmed")
+	return true
+
+
+func _hold_arrival_for_walkers() -> bool:
+	if not await _wait(
+		func(): return _waiting_for("bob", INSIDE_BOB) and _waiting_for("late", OUTSIDE_LATE), "outside late peer"
+	):
+		return false
+	_mark("exchange")
+	if not await _wait(func(): return _waiting_for("bob", OUTSIDE_BOB), "Bob stepped outside first"):
+		return false
+	_mark("bob-outside")
+	if not await _wait(
+		func(): return _waiting_for("late", INSIDE_LATE), "outside Bob still blocks with late peer inside"
+	):
+		return false
+	_mark("return")
+	if not await _wait(func(): return _waiting_for("late", OUTSIDE_LATE), "late peer stepped outside first"):
+		return false
+	_mark("late-outside")
+	if not await _wait(func(): return _waiting_for("bob", INSIDE_BOB), "Bob returned on foot"):
+		return false
+	_mark("disconnect")
+	return true
+
+
+func _waiting_for(nickname: String, point: Vector3) -> bool:
+	for actor: Character in _level.players_container.get_children():
+		if actor.nickname.text == nickname:
+			return (
+				not actor.is_in_vehicle
+				and actor.global_position.distance_to(point) < 0.65
+				and _yard.waiting_for_group
+				and not _yard.completed
+			)
+	return false
+
+
+func _run_client(role: String) -> bool:
+	var menu: MainMenuUI = _level.main_menu
+	menu.nick_input.text = role
+	menu.address_input.text = "127.0.0.1:8080"
+	menu.join_button.pressed.emit()
+	if not await _wait(func(): return _flag("ready") and not menu.is_menu_visible(), "finish setup"):
+		return false
+	_local = _yard._actor(multiplayer.get_unique_id())
+	if role == "alice" and not await _board_driver():
+		return false
+	if role == "late":
+		return await _exchange_positions(false)
+	if role == "bob" and not await _exchange_positions(true):
+		return false
+	if not await _wait(func(): return _yard.completed and not _yard.waiting_for_group, "shared completion"):
+		return false
+	_mark("driver-result" if role == "alice" else "walker-result")
+	return await _wait(func(): return _flag("result-confirmed"), "host verified the remaining players")
+
+
+func _exchange_positions(starts_inside: bool) -> bool:
+	var outside := OUTSIDE_BOB if starts_inside else OUTSIDE_LATE
+	var inside := INSIDE_BOB if starts_inside else INSIDE_LATE
+	_local.global_position = inside if starts_inside else outside
+	if not await _wait(func(): return _flag("exchange") and _shows_wait(), "contextual waiting notice"):
+		return false
+	if not starts_inside and not await _wait(func(): return _flag("bob-outside"), "Bob is outside"):
+		return false
+	_local.global_position = outside if starts_inside else inside
+	if not await _wait(func(): return _flag("return"), "outside replacement held the arrival"):
+		return false
+	if starts_inside and not await _wait(func(): return _flag("late-outside"), "late peer is outside"):
+		return false
+	_local.global_position = inside if starts_inside else outside
+	return starts_inside or await _wait(func(): return _flag("disconnect") and _shows_wait(), "leave while outside")
+
+
+func _board_driver() -> bool:
+	var anchor := _seats.anchors[VehicleSeats.DRIVER]
+	if not await _wait(func(): return _seats.vehicle.global_position.z > 163.0, "finish pose replicated"):
+		return false
+	_local.global_position = anchor.global_position + Vector3(1, -0.5, 0)
+	for _attempt in 16:
+		if _local.is_in_vehicle:
+			return true
+		_seats.request_entry(VehicleSeats.DRIVER)
+		await _tree.create_timer(0.25).timeout
+	return _check(false, "driver could not board")
+
+
+func _shows_wait() -> bool:
+	return _yard.waiting_for_group and "Aguardando o grupo" in _yard._objective.text and not _yard.completed
+
+
+func _mark(name: String) -> void:
+	var file := FileAccess.open(_control.path_join(name), FileAccess.WRITE)
+	file.store_string("ok")
+
+
+func _flag(name: String) -> bool:
+	return FileAccess.file_exists(_control.path_join(name))
+
+
+func _wait(predicate: Callable, label: String) -> bool:
+	var deadline := Time.get_ticks_msec() + 9500
+	while not predicate.call():
+		if Time.get_ticks_msec() >= deadline:
+			for actor: Character in _level.players_container.get_children():
+				print(
+					actor.nickname.text,
+					" ",
+					actor.global_position,
+					" seat ",
+					_seats.seat_of(actor.get_multiplayer_authority())
+				)
+			print("Finish waiting: ", _yard.waiting_for_group, " completed: ", _yard.completed)
+			return _check(false, label)
+		await _tree.physics_frame
+	return true
+
+
+func _check(ok: bool, label: String) -> bool:
+	if not ok:
+		push_error("RoadTrip finish: " + label)
+		_tree.quit(1)
+	return ok

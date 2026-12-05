@@ -3,8 +3,9 @@
 1. Execute o projeto com F5 no Godot 4.7-stable. O menu do RoadTrip abre com **Host** e **Join**. Use **Host** para jogar solo ou hospedar a partida. Os clientes usam **Join** com o endereço do host e, quando necessário, `:porta`. O host continua ouvindo UDP 8080.
 2. Hospede. O aviso na parte inferior da tela mostra a ação ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue a roda da garagem com R, aproxime-se do encaixe dianteiro direito e pressione R de novo. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
 3. O posto é o prédio azul-petróleo com cobertura âmbar. O galão está na área marcada sob a cobertura. Use a vaga marcada para manobrar ou parar. R recolhe o galão e, com ele na mão, R transfere combustível junto ao bocal do veículo enquanto estiver a pé e com o carro parado. O tanque começa baixo. Para trocar a roda, solte primeiro o galão com X. Use R para retirar R1, X para soltá-la, R para pegar uma das rodas do posto e R junto ao encaixe para montar. A aderente tem mais aderência que a lisa.
-4. Depois do posto, siga pela faixa escura marcada **ASFALTO** para a volta mais longa ou pela saída **TERRA** para o trecho curto. Para o teste de navegação, siga o [roteiro da M4](m4-navigation-playtest.md). As rotas voltam a se encontrar antes do **MARCO FINAL**. Passe sob o pórtico e pare na área pavimentada. Todos veem “Viagem concluída” com o tempo desde o início da sessão, o combustível restante e a roda montada na chegada. Se faltar combustível e o galão estiver fora de alcance, o host pode voltar ao menu e abrir uma nova partida.
-5. Para encerrar a sessão, pressione Esc e escolha **Main Menu**. A tela de **Host** e **Join** reaparece. Se o host encerrar a sessão, os clientes também retornam a esse menu.
+4. Depois do posto, siga pela faixa escura marcada **ASFALTO** para a volta mais longa ou pela saída **TERRA** para o trecho curto. Com a roda Lisa, o carro perde capacidade de acelerar na terra e a recupera gradualmente junto à borda. Um passageiro pode consultar o mapa com M e orientar enquanto o condutor mantém o controle. As rotas se encontram antes do **MARCO FINAL**. Passe sob o pórtico e pare na área pavimentada, com o condutor a bordo, R1 montada e o abastecimento feito.
+5. Todos os jogadores conectados precisam estar embarcados ou a pé na área de chegada. Essa área vai de 0 a 11 m depois do marco, até 4,8 m para cada lado e até 2 m de altura. Se alguém estiver fora, o jogo mostra **Aguardando o grupo**. A partida conclui quando a pessoa se aproxima, embarca ou desconecta, desde que as demais condições continuem válidas. Todos veem o mesmo tempo de viagem, combustível restante e roda instalada.
+6. Para encerrar a sessão, pressione Esc e escolha **Main Menu**. A tela de **Host** e **Join** reaparece. Se o host encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o host pode usar esse mesmo menu para recomeçar.
 
 ## Medidas e pontos de integração
 
@@ -35,12 +36,37 @@ python3 tools/validate.py
 A prova local monta R1, dirige até o posto, abastece, troca a roda e termina pelas
 duas rotas com cada opção de roda. Também verifica o bloqueio de interações através
 das paredes e a recuperação da perua, de um ocupante, de uma roda e do galão. A
-prova cooperativa usa dois processos ENet locais. O cliente instala a roda e
-abastece, o host dirige, e ambos recebem o resultado. A regressão separada com
-quatro processos ocupa os quatro assentos e verifica os desembarques na vaga do
-posto. O teste de quatro processos posiciona o carro na vaga para isolar o
-desembarque.
+prova cooperativa usa host jogável e cliente ENet locais. O cliente instala a
+roda, abastece e consulta o mapa durante a condução do host. Um terceiro processo
+entra depois e também recebe o resultado. A regressão de quatro assentos cobre
+disputa pela roda e desembarques na vaga do posto. Outra prova usa um servidor
+dedicado e três clientes para verificar aviso, retorno a pé, desconexão e
+resultado compartilhado. A recuperação de roda e galão também roda em ENet.
 
-O roteiro manual cobre renderização Forward+, controles reais e PCs separados.
-Cronometre da primeira tentativa de montar R1 até a confirmação no marco para
-comparar com a meta de 8 a 12 minutos.
+## Medição da bifurcação
+
+Execute a cena de prova três vezes. Em cada execução, as quatro combinações
+completam a viagem solo. As linhas `P1` registram o tempo de física entre os
+planos da bifurcação (Z = 66 m) e da convergência (Z = 144 m) e o tempo total da
+sessão até confirmar a chegada. O mesmo controlador aplica acelerador e direção
+em todas as passagens, com alvo de 5,1 m/s e a mesma preparação no posto. Em cada
+combinação, a entrada ocorreu com X e guinada zero, 4,996 m/s e 0,6737 L.
+
+| Roda | Ramal | Mediana do trecho | Mediana da sessão |
+| --- | --- | ---: | ---: |
+| Aderente | Asfalto | 19,217 s | 41,333 s |
+| Aderente | Terra | 16,233 s | 38,367 s |
+| Lisa | Asfalto | 19,267 s | 41,400 s |
+| Lisa | Terra | 24,900 s | 47,033 s |
+
+Com a Aderente, a terra reduziu o tempo do trecho em 15,5% em relação ao asfalto.
+Com a Lisa, o asfalto reduziu o tempo em 22,6% em relação à terra. A diferença da
+Lisa se limita ao avanço dentro do polígono do ramal de terra, com transição
+suave nos primeiros 2 m a partir da borda.
+
+A sessão automatizada levou de 38 a 47 s de tempo simulado a 60 passos de física
+por segundo, com posicionamento automatizado dos jogadores, sem deliberação e
+sem procura de rota. O roteiro manual usa Forward+, controles reais e PCs
+separados. Cronometre da primeira tentativa de montar R1 até a confirmação no
+marco para avaliar a meta humana de 8 a 12 minutos da #26. Preferência de rota
+e utilidade da orientação ficam para sessões com participantes.

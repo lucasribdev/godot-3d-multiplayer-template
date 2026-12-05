@@ -149,6 +149,7 @@ def vehicle_session(engine, logs, control, env, scenario):
         "road_playable": "m3_road_coop",
         "road_duo": "m3_road_coop",
         "human_carry": "m5_human_carry",
+        "road_finish_playable": "m3_road_finish",
     }.get(scenario, "m0_remote")
     args = [] if scenario == "seats" else [scenario]
 
@@ -260,7 +261,7 @@ def validate(logs):
                 print(log.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
             for scenario in (
-                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable", "road_playable", "road_duo", "human_carry",
+                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable", "road_playable", "road_duo", "human_carry", "road_finish_playable",
             ):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
 
