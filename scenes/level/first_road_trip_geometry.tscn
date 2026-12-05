@@ -54,6 +54,44 @@ roughness = 0.84
 albedo_color = Color(0.63, 0.46, 0.24, 1)
 roughness = 0.97
 
+[sub_resource type="StandardMaterial3D" id="Material_CanopyOchre"]
+albedo_color = Color(0.66, 0.395, 0.155, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Material_StationPaint"]
+albedo_color = Color(0.31, 0.361, 0.265, 1)
+roughness = 0.94
+
+[sub_resource type="StandardMaterial3D" id="Material_StationClay"]
+albedo_color = Color(0.505, 0.237, 0.135, 1)
+roughness = 0.93
+
+[sub_resource type="StandardMaterial3D" id="Material_StationRust"]
+albedo_color = Color(0.425, 0.191, 0.131, 1)
+roughness = 0.93
+
+[sub_resource type="StandardMaterial3D" id="Material_StationRubber"]
+albedo_color = Color(0.095, 0.083, 0.069, 1)
+roughness = 0.93
+
+[sub_resource type="StandardMaterial3D" id="Material_MedianEarth"]
+albedo_color = Color(0.38, 0.357, 0.277, 1)
+roughness = 0.94
+
+[sub_resource type="StandardMaterial3D" id="Material_MedianBrush"]
+albedo_color = Color(0.282, 0.337, 0.222, 1)
+roughness = 1
+
+[sub_resource type="StandardMaterial3D" id="Material_MedianLeaves"]
+albedo_color = Color(0.341, 0.393, 0.258, 1)
+roughness = 1
+
+[sub_resource type="StandardMaterial3D" id="Material_StationLamp"]
+albedo_color = Color(0.92, 0.78, 0.53, 1)
+emission_enabled = true
+emission = Color(1, 0.67, 0.30, 1)
+emission_energy_multiplier = 0.38
+
 [sub_resource type="BoxMesh" id="Mesh_Roadbed"]
 material = SubResource("Material_Floor")
 size = Vector3(76, 0.6, 194)
@@ -94,7 +132,7 @@ material = SubResource("Material_GarageConcrete")
 size = Vector3(28, 0.025, 24)
 
 [sub_resource type="BoxMesh" id="Mesh_StationPaving"]
-material = SubResource("Material_Concrete")
+material = SubResource("Material_GarageConcrete")
 size = Vector3(27, 0.025, 25)
 
 [sub_resource type="BoxMesh" id="Mesh_ArrivalPaving"]
@@ -201,49 +239,49 @@ size = Vector3(4, 0.95, 0.95)
 size = Vector3(4, 0.95, 0.95)
 
 [sub_resource type="BoxMesh" id="Mesh_StationRoof"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_CanopyOchre")
 size = Vector3(9.2, 0.28, 9.8)
 
 [sub_resource type="BoxShape3D" id="Shape_StationRoof"]
 size = Vector3(9.2, 0.28, 9.8)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost0"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_GaragePlaster")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost0"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost1"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_GaragePlaster")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost1"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost2"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_GaragePlaster")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost2"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost3"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_GaragePlaster")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost3"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_StationShop"]
-material = SubResource("Material_Teal")
+material = SubResource("Material_GaragePlaster")
 size = Vector3(4.8, 2.9, 6)
 
 [sub_resource type="BoxShape3D" id="Shape_StationShop"]
 size = Vector3(4.8, 2.9, 6)
 
 [sub_resource type="BoxMesh" id="Mesh_OldPump"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_GaragePlaster")
 size = Vector3(0.75, 1.64, 0.7)
 
 [sub_resource type="BoxShape3D" id="Shape_OldPump"]
@@ -258,21 +296,21 @@ material = SubResource("Material_Cream")
 size = Vector3(0.12, 0.025, 6.3)
 
 [sub_resource type="BoxMesh" id="Mesh_MedianCore"]
-material = SubResource("Material_Wall")
+material = SubResource("Material_MedianEarth")
 size = Vector3(14, 1.32, 39)
 
 [sub_resource type="BoxShape3D" id="Shape_MedianCore"]
 size = Vector3(14, 1.32, 39)
 
 [sub_resource type="BoxMesh" id="Mesh_MedianNorth"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_MedianEarth")
 size = Vector3(9, 1.06, 2.4)
 
 [sub_resource type="BoxShape3D" id="Shape_MedianNorth"]
 size = Vector3(9, 1.06, 2.4)
 
 [sub_resource type="BoxMesh" id="Mesh_MedianSouth"]
-material = SubResource("Material_Amber")
+material = SubResource("Material_MedianEarth")
 size = Vector3(9, 1.06, 2.4)
 
 [sub_resource type="BoxShape3D" id="Shape_MedianSouth"]
@@ -326,6 +364,128 @@ size = Vector2(0.94, 0.085)
 [sub_resource type="BoxMesh" id="Mesh_FinishReflector"]
 material = SubResource("Material_Amber")
 size = Vector3(0.15, 2.14, 0.045)
+
+[sub_resource type="BoxMesh" id="Mesh_CanopyFascia"]
+material = SubResource("Material_CanopyOchre")
+size = Vector3(9.2, 0.56, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_CanopySoffit"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(8.99, 0.085, 9.56)
+
+[sub_resource type="BoxMesh" id="Mesh_CanopyRib"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(8.92, 0.125, 0.1)
+
+[sub_resource type="BoxMesh" id="Mesh_StationPostBase"]
+material = SubResource("Material_StationPaint")
+size = Vector3(0.342, 0.9, 0.342)
+
+[sub_resource type="BoxMesh" id="Mesh_CanopyLampFrame"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(0.79, 0.072, 0.32)
+
+[sub_resource type="BoxMesh" id="Mesh_CanopyLampLens"]
+material = SubResource("Material_StationLamp")
+size = Vector3(0.725, 0.026, 0.25)
+
+[sub_resource type="BoxMesh" id="Mesh_ShopDado"]
+material = SubResource("Material_StationPaint")
+size = Vector3(4.816, 0.79, 6.016)
+
+[sub_resource type="BoxMesh" id="Mesh_ShopDoor"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(0.93, 2.07, 0.034)
+
+[sub_resource type="BoxMesh" id="Mesh_ShopDoorFrame"]
+material = SubResource("Material_BenchWood")
+size = Vector3(1.1, 2.18, 0.048)
+
+[sub_resource type="BoxMesh" id="Mesh_ShopDoorGrip"]
+material = SubResource("Material_CanopyOchre")
+size = Vector3(0.05, 0.06, 0.044)
+
+[sub_resource type="BoxMesh" id="Mesh_ShopWindow"]
+material = SubResource("Material_BenchWood")
+size = Vector3(1.47, 1.04, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh_ShopShutter"]
+material = SubResource("Material_StationPaint")
+size = Vector3(1.33, 0.9, 0.056)
+
+[sub_resource type="BoxMesh" id="Mesh_ShutterSlat"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(1.25, 0.029, 0.038)
+
+[sub_resource type="BoxMesh" id="Mesh_RoofWing"]
+material = SubResource("Material_StationClay")
+size = Vector3(2.62, 0.1, 6.28)
+
+[sub_resource type="BoxMesh" id="Mesh_PumpSkirt"]
+material = SubResource("Material_StationRust")
+size = Vector3(0.76, 0.68, 0.71)
+
+[sub_resource type="BoxMesh" id="Mesh_PumpGauge"]
+material = SubResource("Material_StationRubber")
+size = Vector3(0.036, 0.41, 0.57)
+
+[sub_resource type="BoxMesh" id="Mesh_PumpScale"]
+material = SubResource("Material_GaragePlaster")
+size = Vector3(0.019, 0.1, 0.151)
+
+[sub_resource type="BoxMesh" id="Mesh_PumpTop"]
+material = SubResource("Material_StationRust")
+size = Vector3(0.77, 0.098, 0.72)
+
+[sub_resource type="BoxMesh" id="Mesh_PumpHoseSide"]
+material = SubResource("Material_StationRubber")
+size = Vector3(0.062, 0.62, 0.064)
+
+[sub_resource type="BoxMesh" id="Mesh_PumpHoseCurve"]
+material = SubResource("Material_StationRubber")
+size = Vector3(0.062, 0.09, 0.217)
+
+[sub_resource type="BoxMesh" id="Mesh_ServicePaint"]
+material = SubResource("Material_WheelBayPaint")
+size = Vector3(0.76, 0.003, 0.064)
+
+[sub_resource type="BoxMesh" id="Mesh_StationBayStop"]
+material = SubResource("Material_GaragePlaster")
+size = Vector3(4.54, 0.003, 0.1)
+
+[sub_resource type="PrismMesh" id="Mesh_RoofGable"]
+material = SubResource("Material_GaragePlaster")
+size = Vector3(4.8, 0.62, 6)
+
+[sub_resource type="CylinderMesh" id="Mesh_RoofTile"]
+material = SubResource("Material_StationClay")
+top_radius = 0.071
+bottom_radius = 0.071
+height = 6.26
+radial_segments = 6
+rings = 0
+
+[sub_resource type="SphereMesh" id="Mesh_MedianHummock"]
+material = SubResource("Material_MedianBrush")
+radius = 1.0
+height = 2.0
+radial_segments = 9
+rings = 3
+
+[sub_resource type="SphereMesh" id="Mesh_MedianCrown"]
+material = SubResource("Material_MedianLeaves")
+radius = 1.0
+height = 2.0
+radial_segments = 7
+rings = 2
+
+[sub_resource type="CylinderMesh" id="Mesh_MedianTrunk"]
+material = SubResource("Material_BenchWood")
+top_radius = 0.13
+bottom_radius = 0.23
+height = 2.4
+radial_segments = 6
+rings = 0
 
 [node name="RoadTripGeometry" type="Node3D"]
 
@@ -737,9 +897,13 @@ mesh = SubResource("Mesh_ParkingWest")
 position = Vector3(8.45, 0.039, 53.8)
 mesh = SubResource("Mesh_ParkingEast")
 
+[node name="StationFascia" type="MeshInstance3D" parent="Station"]
+position = Vector3(7.4, 4.24, 48.948)
+mesh = SubResource("Mesh_CanopyFascia")
+
 [node name="StationName" type="Label3D" parent="Station"]
-position = Vector3(7.4, 4.1, 48.7)
-billboard = 1
+position = Vector3(7.4, 4.235, 48.872)
+rotation_degrees = Vector3(0, 180, 0)
 modulate = Color(1, 0.92, 0.72, 1)
 outline_size = 10
 font_size = 42
@@ -772,6 +936,256 @@ outline_size = 10
 font_size = 37
 pixel_size = 0.012
 text = "ASFALTO"
+
+[node name="MetalSoffit" type="MeshInstance3D" parent="Station/StationRoof"]
+position = Vector3(0, -0.166, 0)
+mesh = SubResource("Mesh_CanopySoffit")
+
+[node name="SouthRib" type="MeshInstance3D" parent="Station/StationRoof"]
+position = Vector3(0, -0.23, -3.68)
+mesh = SubResource("Mesh_CanopyRib")
+
+[node name="CenterRib" type="MeshInstance3D" parent="Station/StationRoof"]
+position = Vector3(0, -0.23, 0)
+mesh = SubResource("Mesh_CanopyRib")
+
+[node name="NorthRib" type="MeshInstance3D" parent="Station/StationRoof"]
+position = Vector3(0, -0.23, 3.68)
+mesh = SubResource("Mesh_CanopyRib")
+
+[node name="ServiceLampCase" type="MeshInstance3D" parent="Station/StationRoof"]
+position = Vector3(1.38, -0.235, 1.16)
+mesh = SubResource("Mesh_CanopyLampFrame")
+
+[node name="ServiceLampLens" type="MeshInstance3D" parent="Station/StationRoof"]
+position = Vector3(1.38, -0.278, 1.16)
+cast_shadow = 0
+mesh = SubResource("Mesh_CanopyLampLens")
+
+[node name="ServiceLamp" type="SpotLight3D" parent="Station/StationRoof"]
+position = Vector3(1.38, -0.31, 1.16)
+rotation_degrees = Vector3(-90, 0, 0)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 3.4
+shadow_enabled = true
+shadow_bias = 0.055
+spot_range = 5.4
+spot_attenuation = 1.15
+spot_angle = 48.0
+spot_angle_attenuation = 1.65
+
+[node name="PaintedBase" type="MeshInstance3D" parent="Station/CanopyPost0"]
+position = Vector3(0, -1.63, 0)
+mesh = SubResource("Mesh_StationPostBase")
+
+[node name="PaintedBase" type="MeshInstance3D" parent="Station/CanopyPost1"]
+position = Vector3(0, -1.63, 0)
+mesh = SubResource("Mesh_StationPostBase")
+
+[node name="PaintedBase" type="MeshInstance3D" parent="Station/CanopyPost2"]
+position = Vector3(0, -1.63, 0)
+mesh = SubResource("Mesh_StationPostBase")
+
+[node name="PaintedBase" type="MeshInstance3D" parent="Station/CanopyPost3"]
+position = Vector3(0, -1.63, 0)
+mesh = SubResource("Mesh_StationPostBase")
+
+[node name="Plinth" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(0, -1.035, 0)
+mesh = SubResource("Mesh_ShopDado")
+
+[node name="DoorFrame" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-0.95, -0.35, -3.02)
+mesh = SubResource("Mesh_ShopDoorFrame")
+
+[node name="ShutDoor" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-0.95, -0.36, -3.05)
+mesh = SubResource("Mesh_ShopDoor")
+
+[node name="DoorGrip" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-1.25, -0.4, -3.077)
+mesh = SubResource("Mesh_ShopDoorGrip")
+
+[node name="SouthShutterFrame" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.06, 0.14, -3.02)
+mesh = SubResource("Mesh_ShopWindow")
+
+[node name="SouthShutter" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.06, 0.14, -3.045)
+mesh = SubResource("Mesh_ShopShutter")
+
+[node name="WestShutterFrame" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.42, 0.14, 0.05)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_ShopWindow")
+
+[node name="WestShutter" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.445, 0.14, 0.05)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_ShopShutter")
+
+[node name="Gable" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(0, 1.74, 0)
+mesh = SubResource("Mesh_RoofGable")
+
+[node name="RoofWest" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-1.235, 1.756, 0)
+rotation_degrees = Vector3(0, 0, 14)
+mesh = SubResource("Mesh_RoofWing")
+
+[node name="RoofEast" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.235, 1.756, 0)
+rotation_degrees = Vector3(0, 0, -14)
+mesh = SubResource("Mesh_RoofWing")
+
+[node name="SouthLouver1" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.06, -0.14, -3.081)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="WestLouver1" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.48, -0.14, 0.05)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="SouthLouver2" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.06, 0.045, -3.081)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="WestLouver2" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.48, 0.045, 0.05)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="SouthLouver3" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.06, 0.23, -3.081)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="WestLouver3" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.48, 0.23, 0.05)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="SouthLouver4" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.06, 0.415, -3.081)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="WestLouver4" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.48, 0.415, 0.05)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_ShutterSlat")
+
+[node name="RoofTile01" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.39, 1.5022, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile02" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-2.01, 1.5969, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile03" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-1.63, 1.6916, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile04" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-1.25, 1.7864, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile05" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-0.87, 1.8811, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile06" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(-0.49, 1.9758, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile07" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(0, 2.098, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile08" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(0.49, 1.9758, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile09" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(0.87, 1.8811, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile10" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.25, 1.7864, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile11" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(1.63, 1.6916, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile12" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(2.01, 1.5969, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="RoofTile13" type="MeshInstance3D" parent="Station/StationShop"]
+position = Vector3(2.39, 1.5022, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_RoofTile")
+
+[node name="PaintedSkirt" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(0, -0.47, 0)
+mesh = SubResource("Mesh_PumpSkirt")
+
+[node name="TopCap" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(0, 0.779, 0)
+mesh = SubResource("Mesh_PumpTop")
+
+[node name="DisplayFrame" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(-0.386, 0.3, 0)
+mesh = SubResource("Mesh_PumpGauge")
+
+[node name="MeterLeft" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(-0.409, 0.34, -0.109)
+mesh = SubResource("Mesh_PumpScale")
+
+[node name="MeterRight" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(-0.409, 0.34, 0.109)
+mesh = SubResource("Mesh_PumpScale")
+
+[node name="HoseNear" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(0, 0.08, -0.367)
+mesh = SubResource("Mesh_PumpHoseSide")
+
+[node name="HoseReturn" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(0.17, -0.02, -0.367)
+mesh = SubResource("Mesh_PumpHoseSide")
+
+[node name="HoseBottom" type="MeshInstance3D" parent="Station/OldPump"]
+position = Vector3(0.085, -0.3, -0.367)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_PumpHoseCurve")
+
+[node name="CanSpotNear" type="MeshInstance3D" parent="Station"]
+position = Vector3(8.9, 0.032, 55.25)
+cast_shadow = 0
+mesh = SubResource("Mesh_ServicePaint")
+
+[node name="CanSpotFar" type="MeshInstance3D" parent="Station"]
+position = Vector3(8.9, 0.032, 56.15)
+cast_shadow = 0
+mesh = SubResource("Mesh_ServicePaint")
+
+[node name="BayEndPaint" type="MeshInstance3D" parent="Station"]
+position = Vector3(6.25, 0.041, 56.95)
+cast_shadow = 0
+mesh = SubResource("Mesh_StationBayStop")
 
 [node name="Median" type="Node3D" parent="."]
 
@@ -807,6 +1221,71 @@ mesh = SubResource("Mesh_MedianSouth")
 
 [node name="Collision" type="CollisionShape3D" parent="Median/MedianSouth"]
 shape = SubResource("Shape_MedianSouth")
+
+[node name="LowBrushSouth" type="MeshInstance3D" parent="Median"]
+position = Vector3(5.5, 1.27, 90.8)
+scale = Vector3(5.9, 0.74, 4)
+mesh = SubResource("Mesh_MedianHummock")
+
+[node name="LowBrushCenter" type="MeshInstance3D" parent="Median"]
+position = Vector3(7.6, 1.28, 103.6)
+scale = Vector3(4.33, 0.78, 6.21)
+mesh = SubResource("Mesh_MedianHummock")
+
+[node name="LowBrushNorth" type="MeshInstance3D" parent="Median"]
+position = Vector3(4.5, 1.27, 115.2)
+scale = Vector3(5.19, 0.64, 6.01)
+mesh = SubResource("Mesh_MedianHummock")
+
+[node name="ScrubSouth" type="MeshInstance3D" parent="Median"]
+position = Vector3(2.3, 1.63, 89.7)
+scale = Vector3(1.58, 0.6, 1.4)
+mesh = SubResource("Mesh_MedianCrown")
+
+[node name="ScrubWest" type="MeshInstance3D" parent="Median"]
+position = Vector3(1.7, 1.63, 98.2)
+scale = Vector3(1.66, 0.75, 2.1)
+mesh = SubResource("Mesh_MedianCrown")
+
+[node name="ScrubEast" type="MeshInstance3D" parent="Median"]
+position = Vector3(10.6, 1.68, 92.9)
+scale = Vector3(1.8, 0.62, 1.39)
+mesh = SubResource("Mesh_MedianCrown")
+
+[node name="ScrubNorth" type="MeshInstance3D" parent="Median"]
+position = Vector3(2.7, 1.62, 120.3)
+scale = Vector3(1.7, 0.61, 1.55)
+mesh = SubResource("Mesh_MedianCrown")
+
+[node name="TrunkSouth" type="MeshInstance3D" parent="Median"]
+position = Vector3(6.1, 2.47, 95.2)
+rotation_degrees = Vector3(-3, 0, 4)
+mesh = SubResource("Mesh_MedianTrunk")
+
+[node name="CanopySouth" type="MeshInstance3D" parent="Median"]
+position = Vector3(6.22, 3.92, 95.2)
+scale = Vector3(1.62, 0.91, 1.47)
+mesh = SubResource("Mesh_MedianCrown")
+
+[node name="CanopySideSouth" type="MeshInstance3D" parent="Median"]
+position = Vector3(5.16, 3.66, 94.95)
+scale = Vector3(1.34, 0.72, 1.5)
+mesh = SubResource("Mesh_MedianHummock")
+
+[node name="TrunkNorth" type="MeshInstance3D" parent="Median"]
+position = Vector3(8.6, 2.47, 119.4)
+rotation_degrees = Vector3(-3, 0, 4)
+mesh = SubResource("Mesh_MedianTrunk")
+
+[node name="CanopyNorth" type="MeshInstance3D" parent="Median"]
+position = Vector3(8.72, 3.92, 119.4)
+scale = Vector3(1.62, 0.91, 1.47)
+mesh = SubResource("Mesh_MedianCrown")
+
+[node name="CanopySideNorth" type="MeshInstance3D" parent="Median"]
+position = Vector3(7.66, 3.66, 119.15)
+scale = Vector3(1.34, 0.72, 1.5)
+mesh = SubResource("Mesh_MedianHummock")
 
 [node name="Arrival" type="Node3D" parent="."]
 
