@@ -58,12 +58,19 @@ func _run_host() -> bool:
 	_mark("ready")
 	if not await _hold_arrival_for_walkers():
 		return false
+	return await _verify_shared_finish()
+
+
+func _verify_shared_finish() -> bool:
 	if not await _wait(
 		func(): return _yard.completed and Network.players.size() == 2, "disconnect re-evaluates arrival"
 	):
 		return false
 	print("SMOKE dedicated waited for outside peers, counted a returning walker and re-evaluated disconnect")
-	return await _wait(func(): return _flag("driver-result") and _flag("walker-result"), "shared finish result")
+	if not await _wait(func(): return _flag("driver-result") and _flag("walker-result"), "shared finish result"):
+		return false
+	_mark("result-confirmed")
+	return true
 
 
 func _hold_arrival_for_walkers() -> bool:
@@ -118,7 +125,7 @@ func _run_client(role: String) -> bool:
 	if not await _wait(func(): return _yard.completed and not _yard.waiting_for_group, "shared completion"):
 		return false
 	_mark("driver-result" if role == "alice" else "walker-result")
-	return true
+	return await _wait(func(): return _flag("result-confirmed"), "host verified the remaining players")
 
 
 func _exchange_positions(starts_inside: bool) -> bool:
