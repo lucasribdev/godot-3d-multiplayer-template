@@ -65,15 +65,14 @@ GODOT_BIN=/path/to/godot ./run_headless_server.sh
 - <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to move.
 - <kbd>Shift</kbd> to run.
 - <kbd>Space</kbd> to jump or double jump.
-- Left mouse button to play the attack animation (visual only, without damage).
-- <kbd>E</kbd> to collect a nearby item.
 - <kbd>Esc</kbd> to open or close the pause menu.
 - <kbd>T</kbd> to hide/show chat.
-- <kbd>I</kbd> to toggle inventory.
 - Hold <kbd>Tab</kbd> to show the online player list.
 - <kbd>V</kbd> to switch between first-person and third-person views.
-- <kbd>F1</kbd> to add a random test item (debug builds, host only).
-- <kbd>F2</kbd> to print the local inventory (debug).
+- <kbd>R</kbd> to handle the wheel or fuel can and refuel, and <kbd>X</kbd> to put the carried object down.
+- <kbd>M</kbd> to consult the paper map and <kbd>N</kbd> to replay the radio.
+
+The legacy arena fixture retains <kbd>I</kbd> for inventory, <kbd>E</kbd> for item pickup, left click for the attack animation and <kbd>F1</kbd>/<kbd>F2</kbd> for inventory debugging.
 
 ## Contributing
 

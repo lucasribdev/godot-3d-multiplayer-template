@@ -72,7 +72,7 @@ func _start_trip() -> bool:
 		"playable local host, four seats and station resource",
 	):
 		return false
-	if not await _parked():
+	if not await _parked() or not await _check_gameplay_controls():
 		return false
 	var wheel: Node3D = _yard._parts[TIRE_ID]
 	if not _check_walls(wheel):
@@ -92,6 +92,40 @@ func _start_trip() -> bool:
 	if not _check(_yard._installed() == wheel, "R installs the held wheel"):
 		return false
 	return await _board_driver()
+
+
+func _check_gameplay_controls() -> bool:
+	await _press_interaction(KEY_I)
+	await _press_interaction(KEY_E)
+	Input.action_press("attack")
+	await _tree.physics_frame
+	await _tree.physics_frame
+	Input.action_release("attack")
+	if not _check(
+		(
+			_player.get_inventory() == null
+			and not _player.is_attacking
+			and not _player.is_collecting
+			and not _level.is_inventory_visible()
+			and not _level.inventory_ui.visible
+			and _level.get_node("ItemMultiplayerSpawner").get_spawnable_scene_count() == 0
+		),
+		"RoadTrip has no legacy inventory, equipment, attack or collection",
+	):
+		return false
+	return await _check_overlay_controls()
+
+
+func _check_overlay_controls() -> bool:
+	await _press_interaction(KEY_T)
+	var chat_blocks: bool = _level.is_chat_visible() and _level.is_camera_input_blocked()
+	await _press_interaction(KEY_ESCAPE)
+	var chat_closed: bool = not _level.is_camera_input_blocked()
+	await _press_interaction(KEY_ESCAPE)
+	var pause_blocks: bool = _level.pause_menu.is_menu_visible() and _level.is_gameplay_input_blocked()
+	await _press_interaction(KEY_ESCAPE)
+	var pause_closed: bool = not _level.is_camera_input_blocked()
+	return _check(chat_blocks and chat_closed and pause_blocks and pause_closed, "chat and pause release control")
 
 
 func _check_walls(wheel: Node3D) -> bool:
