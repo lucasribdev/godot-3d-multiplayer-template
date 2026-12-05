@@ -93,6 +93,26 @@ func _park_and_disembark() -> bool:
 		"clients agreed on the occupied car in the station bay",
 	):
 		return false
+	var passenger := _seats.occupant(1)
+	for _attempt in 25:
+		if _seats.occupant(0) == passenger:
+			break
+		if _seats.is_parked() and _seats._offer_id == 0:
+			_seats.request_swap(1)
+		await _tree.create_timer(0.24).timeout
+	if not _check(_seats.occupant(0) == passenger, "seat swap committed: " + _seats._notice):
+		return false
+	if not await _wait(
+		func(): return _seats.occupant(1) == _local_peer and _four_occupants(),
+		"driver and front passenger swapped while keeping their seated pose",
+	):
+		return false
+	_mark("swapped")
+	if not await _wait(
+		func(): return ["alice", "bob", "late"].all(func(role: String) -> bool: return _flag("swapped-" + role)),
+		"all clients saw the swap and both avatars seated",
+	):
+		return false
 	return await _exit_participants()
 
 
@@ -105,7 +125,7 @@ func _exit_participants() -> bool:
 			return false
 	if not _check(_seats.occupant(0) == 0 and _seats.occupant(3) == 0, "seats cleared after exit"):
 		return false
-	print("SMOKE M3 four forward-facing occupants and clear exits at the station")
+	print("SMOKE four seated occupants, replicated seat swap, cabin cameras and standing after exit")
 	return true
 
 
@@ -126,9 +146,31 @@ func _client() -> bool:
 	):
 		return false
 	_mark("station-" + _role)
-	if not await _wait(func(): return _flag("exit-" + _role), "clear exit turn") or not await _exit():
+	if (
+		not await _observe_swap()
+		or not await _wait(func(): return _flag("exit-" + _role), "clear exit turn")
+		or not await _exit()
+	):
 		return false
 	return await _wait(func(): return _flag("closed"), "host completed the scenario")
+
+
+func _observe_swap() -> bool:
+	if _role == "alice":
+		for _attempt in 30:
+			if _seats.occupant(0) == _local_peer:
+				break
+			var offer := _seats.incoming_offer()
+			if offer > 0:
+				_seats.confirm_swap(offer)
+			await _tree.create_timer(0.24).timeout
+	if not await _wait(
+		func(): return _flag("swapped") and _seats.occupant(1) == 1 and _four_occupants(),
+		"swapped players keep their pose on this peer",
+	):
+		return false
+	_mark("swapped-" + _role)
+	return true
 
 
 func _drive_together() -> bool:
@@ -345,7 +387,18 @@ func _exit() -> bool:
 
 
 func _check_exit_point(point: Vector3) -> bool:
-	if not _check(point.z > 49.0 and point.z < 57.0 and point.y >= 0.0, "walkable station exit"):
+	var player := _seats.players.get_node(str(_local_peer)) as Character
+	if not _check(
+		(
+			point.z > 49.0
+			and point.z < 57.0
+			and point.y >= 0.0
+			and player._body.animation_player.current_animation != &"road_trip/Seated"
+			and not is_instance_valid(player._spring_arm_offset._seat)
+			and player.collision_layer != 0
+		),
+		"walkable station exit restores the on-foot pose",
+	):
 		return false
 	_mark("outside-" + _role)
 	return true
@@ -358,10 +411,41 @@ func _four_occupants() -> bool:
 		var player := _seats.players.get_node_or_null(str(peer)) as Character
 		if player == null or peers.has(peer):
 			return false
-		if player._body.global_basis.z.dot(_seats.vehicle.global_basis.z) < 0.9:
+		var anchor := _seats.anchors[seat]
+		if player._body.global_basis.z.dot(anchor.global_basis.z) < 0.9 or not _has_seated_pose(player, anchor):
+			return false
+		if peer == _local_peer and not _has_cabin_view(player, anchor):
 			return false
 		peers[peer] = true
 	return true
+
+
+func _has_seated_pose(player: Character, anchor: Marker3D) -> bool:
+	if player._body.animation_player.current_animation != &"road_trip/Seated":
+		return false
+	var skeleton := player._skeleton
+	var hips := anchor.to_local(skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("spine")).origin))
+	if absf(hips.x) > 0.05 or absf(hips.y - 0.18) > 0.04 or absf(hips.z + 0.06) > 0.04:
+		return false
+	for side in [".L", ".R"]:
+		var hip := skeleton.get_bone_global_pose(skeleton.find_bone("thigh" + side)).origin
+		var knee := skeleton.get_bone_global_pose(skeleton.find_bone("shin" + side)).origin
+		var ankle := skeleton.get_bone_global_pose(skeleton.find_bone("foot" + side)).origin
+		if knee.z - hip.z <= 0.25 or knee.y - ankle.y <= 0.25:
+			return false
+	return true
+
+
+func _has_cabin_view(player: Character, anchor: Marker3D) -> bool:
+	var view := player._spring_arm_offset
+	var camera := _tree.root.get_camera_3d()
+	return (
+		view.is_first_person
+		and view._seat == anchor
+		and camera == view._camera
+		and camera.global_position.distance_to(anchor.to_global(Vector3(0.0, 0.86, 0.02))) < 0.15
+		and (-camera.global_basis.z).dot(anchor.global_basis.z) > 0.9
+	)
 
 
 func _flag(name: String) -> bool:
