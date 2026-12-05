@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Texture2D" path="res://assets/environment/navigation/paper_map.png" id="1_map"]
+
 [sub_resource type="StandardMaterial3D" id="Grass"]
 albedo_color = Color(0.29, 0.37, 0.23, 1)
 roughness = 0.86
@@ -21,7 +23,7 @@ albedo_color = Color(0.38, 0.28, 0.18, 1)
 roughness = 0.86
 
 [sub_resource type="StandardMaterial3D" id="Wood"]
-albedo_color = Color(0.32, 0.19, 0.106, 1)
+albedo_color = Color(0.365, 0.201, 0.099, 1)
 roughness = 0.86
 
 [sub_resource type="StandardMaterial3D" id="RadioFace"]
@@ -31,6 +33,18 @@ roughness = 0.86
 [sub_resource type="StandardMaterial3D" id="Cream"]
 albedo_color = Color(0.69, 0.54, 0.29, 1)
 roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="DialGlass"]
+albedo_color = Color(0.88, 0.57, 0.231, 1)
+roughness = 0.7
+emission_enabled = true
+emission = Color(0.92, 0.42, 0.12, 1)
+emission_energy_multiplier = 0.22
+
+[sub_resource type="StandardMaterial3D" id="Paper"]
+albedo_color = Color(0.76, 0.73, 0.66, 1)
+albedo_texture = ExtResource("1_map")
+roughness = 0.94
 
 [sub_resource type="CylinderMesh" id="Hill"]
 material = SubResource("Grass")
@@ -87,6 +101,18 @@ size = Vector3(0.48, 0.215, 0.028)
 [sub_resource type="BoxMesh" id="DialFrame"]
 material = SubResource("Cream")
 size = Vector3(0.137, 0.05, 0.035)
+
+[sub_resource type="BoxMesh" id="DialInset"]
+material = SubResource("DialGlass")
+size = Vector3(0.112, 0.033, 0.006)
+
+[sub_resource type="BoxMesh" id="GrilleSlat"]
+material = SubResource("Wood")
+size = Vector3(0.183, 0.011, 0.018)
+
+[sub_resource type="PlaneMesh" id="BenchMap"]
+material = SubResource("Paper")
+size = Vector2(0.68, 0.4834)
 
 [sub_resource type="CylinderMesh" id="Knob"]
 material = SubResource("Cream")
@@ -193,15 +219,51 @@ mesh = SubResource("ReceiverFace")
 position = Vector3(0.142, 0.051, 0.151)
 mesh = SubResource("DialFrame")
 
+[node name="DialInset" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(0.142, 0.051, 0.17)
+mesh = SubResource("DialInset")
+
+[node name="GrilleTop" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(-0.105, 0.075, 0.15)
+mesh = SubResource("GrilleSlat")
+
+[node name="GrilleUpper" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(-0.105, 0.043, 0.15)
+mesh = SubResource("GrilleSlat")
+
+[node name="GrilleMiddle" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(-0.105, 0.011, 0.15)
+mesh = SubResource("GrilleSlat")
+
+[node name="GrilleLower" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(-0.105, -0.021, 0.15)
+mesh = SubResource("GrilleSlat")
+
+[node name="GrilleBottom" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(-0.105, -0.053, 0.15)
+mesh = SubResource("GrilleSlat")
+
 [node name="Controls" type="MeshInstance3D" parent="GarageRadio"]
 position = Vector3(0.13, -0.038, 0.155)
 rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Knob")
+
+[node name="TuningKnob" type="MeshInstance3D" parent="GarageRadio"]
+position = Vector3(0.067, -0.038, 0.153)
+rotation_degrees = Vector3(90, 0, 0)
+scale = Vector3(0.7, 0.8, 0.7)
 mesh = SubResource("Knob")
 
 [node name="Antenna" type="MeshInstance3D" parent="GarageRadio"]
 position = Vector3(-0.18, 0.31, -0.055)
 rotation_degrees = Vector3(0, 0, 26)
 mesh = SubResource("Antenna")
+
+[node name="WorkshopMap" type="MeshInstance3D" parent="."]
+position = Vector3(-6.39, 0.958, -6.54)
+rotation_degrees = Vector3(0, -12, 0)
+cast_shadow = 0
+mesh = SubResource("BenchMap")
 
 [node name="DistantRidgeWest" type="MeshInstance3D" parent="."]
 position = Vector3(-42, 0, 197)
