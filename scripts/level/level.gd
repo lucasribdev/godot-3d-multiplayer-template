@@ -38,6 +38,8 @@ func _ready():
 
 	pause_menu.hide_menu()
 	main_menu.show_menu()
+	if not legacy_gameplay_enabled:
+		main_menu.skin_input.get_parent().hide()
 	multiplayer_chat.set_process_input(true)
 
 	main_menu.host_pressed.connect(_on_host_pressed)
@@ -113,10 +115,20 @@ func _on_player_connected(peer_id, player_info):
 	if multiplayer.is_server():
 		if peer_id != 1:
 			call_deferred("_sync_nickname_heights_to_peer", peer_id)
+			if not legacy_gameplay_enabled:
+				call_deferred("_sync_walking_animations_to_peer", peer_id)
 	elif not _nickname_heights_requested:
 		_nickname_heights_requested = true
 		call_deferred("_request_nickname_heights")
 	_refresh_player_list()
+
+
+func _sync_walking_animations_to_peer(peer_id: int) -> void:
+	if peer_id not in multiplayer.get_peers():
+		return
+	for player: Character in players_container.get_children():
+		if player.get_multiplayer_authority() != peer_id and not player.is_queued_for_deletion():
+			player.sync_current_animation_to(peer_id)
 
 
 func _on_host_pressed(nickname: String, skin: String):

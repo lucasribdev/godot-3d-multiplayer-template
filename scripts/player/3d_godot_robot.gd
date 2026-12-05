@@ -6,6 +6,8 @@ const LERP_VELOCITY: float = 0.15
 @export_category("Objects")
 @export var _character: CharacterBody3D = null
 @export var animation_player: AnimationPlayer = null
+@export var clip_by_state: Dictionary[StringName, StringName]
+@export var reverse_gait := false
 
 var _current_state: StringName = &""
 
@@ -34,10 +36,13 @@ func get_movement_animation(_velocity: Vector3) -> StringName:
 func play_animation_state(state: StringName, restart: bool = false) -> void:
 	if not animation_player:
 		return
-	if not animation_player.has_animation(state):
+	var clip: StringName = clip_by_state.get(state, state)
+	if not animation_player.has_animation(clip):
 		return
 	if not restart and _current_state == state and animation_player.is_playing():
 		return
 	_current_state = state
 	var speed: float = _character.locomotion_animation_speed(state) if is_instance_valid(_character) else 1.0
-	animation_player.play(state, -1.0, speed)
+	if reverse_gait and state in [&"Run", &"Sprint"]:
+		speed = -speed
+	animation_player.play(clip, -1.0, speed, speed < 0.0)

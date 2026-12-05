@@ -2,15 +2,47 @@
 
 [ext_resource type="PackedScene" path="res://scenes/level/player.tscn" id="1_player"]
 
-[ext_resource type="AnimationLibrary" path="res://assets/characters/player/animations/road_trip_seated.tres" id="2_seated"]
+[ext_resource type="PackedScene" path="res://assets/characters/roadtrip/roadtrip_humano.glb" id="2_human"]
 
-[node name="RoadTripPlayer" instance=ExtResource("1_player")]
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_road_trip"]
+properties/0/path = NodePath(".:walking_position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath("PlayerNick/Nickname:text")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath("GodotRobot3D:rotation")
+properties/2/spawn = true
+properties/2/replication_mode = 1
+
+[node name="RoadTripPlayer" node_paths=PackedStringArray("first_person_hidden_meshes", "visual_part_grip") instance=ExtResource("1_player")]
 walk_speed = 3.0
 sprint_speed = 4.75
 jump_velocity = 3.4
 allow_double_jump = false
+walk_animation_speed = 1.55
+sprint_animation_speed = 3.6
 use_cabin_view = true
-seated_animation = &"road_trip/Seated"
+seated_animation = &"SitDriver"
+passenger_seated_animation = &"SitPassenger"
+first_person_hidden_meshes = [NodePath("GodotRobot3D/Human/RoadTrip_Rig/Skeleton3D/RoadTrip_Cabeca"), NodePath("GodotRobot3D/Human/RoadTrip_Rig/Skeleton3D/RoadTrip_Corpo")]
+visual_part_grip = NodePath("GodotRobot3D/Human/RoadTrip_Rig/Skeleton3D/hand_R/Grip_R")
 
-[node name="AnimationPlayer" parent="GodotRobot3D" index="3"]
-libraries/road_trip = ExtResource("2_seated")
+[node name="GodotRobot3D" parent="." index="1" node_paths=PackedStringArray("animation_player")]
+animation_player = NodePath("Human/AnimationPlayer")
+clip_by_state = Dictionary[StringName, StringName]({
+&"Run": &"Walk",
+&"Sprint": &"Run"
+})
+reverse_gait = true
+
+[node name="RobotArmature" parent="GodotRobot3D" index="2"]
+visible = false
+
+[node name="Human" parent="GodotRobot3D" index="4" instance=ExtResource("2_human")]
+
+[node name="SpringArmOffset" parent="." index="2" node_paths=PackedStringArray("_first_person_anchor")]
+_first_person_anchor = NodePath("../GodotRobot3D/Human/RoadTrip_Rig/Skeleton3D/head/Eyes")
+
+[node name="MultiplayerSynchronizer" parent="." index="5"]
+replication_config = SubResource("SceneReplicationConfig_road_trip")

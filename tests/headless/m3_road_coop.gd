@@ -471,7 +471,7 @@ func _check_exit_point(point: Vector3) -> bool:
 			point.z > 49.0
 			and point.z < 57.0
 			and point.y >= 0.0
-			and player._body.animation_player.current_animation != &"road_trip/Seated"
+			and player._body.animation_player.current_animation not in [&"SitDriver", &"SitPassenger"]
 			and not is_instance_valid(player._spring_arm_offset._seat)
 			and player.collision_layer != 0
 		),
@@ -490,7 +490,7 @@ func _four_occupants() -> bool:
 		if player == null or peers.has(peer):
 			return false
 		var anchor := _seats.anchors[seat]
-		if player._body.global_basis.z.dot(anchor.global_basis.z) < 0.9 or not _has_seated_pose(player, anchor):
+		if player._body.global_basis.z.dot(anchor.global_basis.z) < 0.9 or not _has_seated_pose(player, seat):
 			return false
 		if peer == _local_peer and not _has_cabin_view(player, anchor):
 			return false
@@ -498,18 +498,19 @@ func _four_occupants() -> bool:
 	return true
 
 
-func _has_seated_pose(player: Character, anchor: Marker3D) -> bool:
-	if player._body.animation_player.current_animation != &"road_trip/Seated":
+func _has_seated_pose(player: Character, seat: int) -> bool:
+	var expected := &"SitDriver" if seat == 0 else &"SitPassenger"
+	if player._body.animation_player.current_animation != expected:
 		return false
-	var skeleton := player._skeleton
-	var hips := anchor.to_local(skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("spine")).origin))
-	if absf(hips.x) > 0.05 or absf(hips.y - 0.18) > 0.04 or absf(hips.z + 0.06) > 0.04:
+	var skeleton := player.part_grip.get_parent().get_parent() as Skeleton3D
+	var pelvis := skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin
+	if absf(pelvis.x) > 0.06 or pelvis.y < 0.12 or pelvis.y > 0.40:
 		return false
 	for side in [".L", ".R"]:
 		var hip := skeleton.get_bone_global_pose(skeleton.find_bone("thigh" + side)).origin
 		var knee := skeleton.get_bone_global_pose(skeleton.find_bone("shin" + side)).origin
 		var ankle := skeleton.get_bone_global_pose(skeleton.find_bone("foot" + side)).origin
-		if knee.z - hip.z <= 0.25 or knee.y - ankle.y <= 0.25:
+		if knee.z - hip.z <= 0.30 or knee.y - ankle.y <= 0.20:
 			return false
 	return true
 

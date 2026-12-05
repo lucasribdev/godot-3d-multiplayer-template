@@ -1,4 +1,4 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods,max-file-lines
 # Existing character RPCs share this script with the two seat transitions.
 class_name Character
 extends CharacterBody3D
@@ -46,10 +46,13 @@ const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 @export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m/s") var sprint_speed := TEMPLATE_SPRINT_SPEED
 @export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m/s") var jump_velocity := 7.5
 @export var allow_double_jump := true
+@export var walk_animation_speed := TEMPLATE_WALK_SPEED
+@export var sprint_animation_speed := TEMPLATE_SPRINT_SPEED
 
 @export_category("Vehicle")
 @export var use_cabin_view := false
 @export var seated_animation: StringName = &"Idle"
+@export var passenger_seated_animation: StringName = &""
 
 @export_category("Nickname")
 @export_range(0.0, 1.0, 0.01) var nickname_clearance: float = 0.2
@@ -57,6 +60,8 @@ const FIRST_PERSON_HIDDEN_BONES: Array[StringName] = [&"Head", &"HeadTop"]
 @export_category("Objects")
 @export var _body: Node3D = null
 @export var _spring_arm_offset: SpringArmCharacter = null
+@export var first_person_hidden_meshes: Array[MeshInstance3D]
+@export var visual_part_grip: Node3D
 
 @export_category("Skin Colors")
 @export var blue_texture: CompressedTexture2D
@@ -92,6 +97,7 @@ var walking_collision_mask: int:
 var _current_speed: float
 var _spawn_point = Vector3(0, 5, 0)
 var _animation_sequence := 0
+var _server_animation_state: StringName = &"Idle"
 var _last_applied_animation_sequence := 0
 var _last_requested_animation: StringName = &""
 var _appearance_sync_requesters: Dictionary = {}
@@ -108,7 +114,9 @@ var _on_foot_position := Vector3.ZERO
 
 @onready var nickname: Label3D = $PlayerNick/Nickname
 @onready var walking_shape: CollisionShape3D = $CollisionShape3D
-@onready var part_grip: Marker3D = $GodotRobot3D/RobotArmature/Skeleton3D/RightHandAttach/PartGrip
+@onready var part_grip: Node3D = (
+	visual_part_grip if visual_part_grip != null else $GodotRobot3D/RobotArmature/Skeleton3D/RightHandAttach/PartGrip
+)
 @onready var _camera_arm: SpringArm3D = $SpringArmOffset/SpringArm3D
 
 @onready var _bottom_mesh: MeshInstance3D = get_node("GodotRobot3D/RobotArmature/Skeleton3D/Bottom")
@@ -134,7 +142,7 @@ func _ready():
 			call_deferred("_sync_inventory_to_owner")
 
 	set_player_skin(skin_color)
-	var animation_player := get_node_or_null("GodotRobot3D/AnimationPlayer") as AnimationPlayer
+	var animation_player: AnimationPlayer = _body.animation_player
 	if animation_player:
 		animation_player.animation_finished.connect(_on_animation_finished)
 	_body.play_animation_state(&"Idle")
@@ -144,9 +152,10 @@ func _ready():
 	if legacy_gameplay_enabled and not multiplayer.is_server():
 		call_deferred("_request_equipment_appearance")
 	if is_multiplayer_authority() and _spring_arm_offset:
-		_pickup_area_camera_yaw_offset = wrapf(
-			_pickup_area.global_rotation.y - _spring_arm_offset.global_rotation.y, -PI, PI
-		)
+		if legacy_gameplay_enabled:
+			_pickup_area_camera_yaw_offset = wrapf(
+				_pickup_area.global_rotation.y - _spring_arm_offset.global_rotation.y, -PI, PI
+			)
 		_spring_arm_offset.perspective_changed.connect(_on_camera_perspective_changed)
 		_on_camera_perspective_changed(_spring_arm_offset.is_first_person)
 
@@ -155,12 +164,19 @@ func _on_camera_perspective_changed(first_person: bool) -> void:
 	if not is_multiplayer_authority():
 		return
 	_body.visible = true
+	nickname.visible = not first_person
+	_first_person_hud.visible = first_person
+	if not first_person_hidden_meshes.is_empty():
+		for mesh in first_person_hidden_meshes:
+			mesh.visible = not first_person
+		if not first_person:
+			call_deferred("_refresh_nickname_height_after_perspective_change")
+		return
+
 	_bottom_mesh.visible = not first_person
 	_chest_mesh.visible = not first_person
 	_face_mesh.visible = not first_person
 	_limbs_head_mesh.visible = true
-	nickname.visible = not first_person
-	_first_person_hud.visible = first_person
 	for bone_name in FIRST_PERSON_HIDDEN_BONES:
 		var bone_index := _skeleton.find_bone(bone_name)
 		if bone_index >= 0:
@@ -188,7 +204,7 @@ func _align_pickup_area_with_camera() -> void:
 	_pickup_area.global_rotation = pickup_rotation
 
 
-func sit_in_vehicle(anchor: Marker3D, vehicle_rid: RID) -> void:
+func sit_in_vehicle(anchor: Marker3D, vehicle_rid: RID, driver: bool) -> void:
 	if _vehicle_seat == anchor:
 		return
 	if not is_in_vehicle:
@@ -202,8 +218,9 @@ func sit_in_vehicle(anchor: Marker3D, vehicle_rid: RID) -> void:
 		is_collecting = false
 		_server_pickup_animation_started_msec = -1
 		_last_requested_animation = &""
-		_body.play_animation_state(seated_animation)
 	_vehicle_seat = anchor
+	var pose := seated_animation if driver or passenger_seated_animation.is_empty() else passenger_seated_animation
+	_body.play_animation_state(pose)
 	if use_cabin_view and is_multiplayer_authority():
 		_spring_arm_offset.set_vehicle_view(anchor)
 	velocity = Vector3.ZERO
@@ -325,6 +342,8 @@ func _on_animation_finished(animation_name: StringName) -> void:
 
 
 func _allows_animation(state: StringName) -> bool:
+	if state == &"Jump2" and not allow_double_jump:
+		return false
 	return ALLOWED_ANIMATION_STATES.has(state) and (legacy_gameplay_enabled or state not in [&"Attack1", &"Emote2"])
 
 
@@ -379,9 +398,15 @@ func _server_consume_animation_request_token() -> bool:
 func _server_publish_animation(state: StringName) -> void:
 	if not multiplayer.is_server():
 		return
+	_server_animation_state = state
 	_animation_sequence += 1
 	sync_animation_state.rpc(state, _animation_sequence)
 	sync_animation_state(state, _animation_sequence)
+
+
+func sync_current_animation_to(peer_id: int) -> void:
+	if multiplayer.is_server() and _animation_sequence > 0 and not is_in_vehicle:
+		sync_animation_state.rpc_id(peer_id, _server_animation_state, _animation_sequence)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -416,7 +441,7 @@ func _process(_delta):
 	if not is_multiplayer_authority():
 		return
 	var first_person := _spring_arm_offset != null and _spring_arm_offset.is_first_person
-	if first_person:
+	if legacy_gameplay_enabled and first_person:
 		_align_pickup_area_with_camera()
 	var camera_input_blocked := false
 	var current_scene := get_tree().get_current_scene()
@@ -467,9 +492,9 @@ func _is_running() -> bool:
 func locomotion_animation_speed(state: StringName) -> float:
 	match state:
 		&"Run":
-			return walk_speed / TEMPLATE_WALK_SPEED
+			return walk_speed / walk_animation_speed
 		&"Sprint":
-			return sprint_speed / TEMPLATE_SPRINT_SPEED
+			return sprint_speed / sprint_animation_speed
 		_:
 			return 1.0
 
@@ -499,6 +524,8 @@ func _get_texture_from_name(color: SkinColor) -> CompressedTexture2D:
 
 
 func set_player_skin(skin_name: SkinColor) -> void:
+	if not first_person_hidden_meshes.is_empty():
+		return
 	var texture = _get_texture_from_name(skin_name)
 
 	_set_mesh_texture(_bottom_mesh, texture)
