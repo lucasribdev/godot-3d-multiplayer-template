@@ -5,7 +5,9 @@ const SLICK_WHEEL_ID := &"roadtrip_slick"
 const SLICK_DIRT_SPEED := 3.2
 
 @export var finish_marker: Marker3D
+@export var workshop_map: MeshInstance3D
 
+var map_collected := false
 var refueled := false
 var waiting_for_group := false
 var completed: bool:
@@ -39,12 +41,48 @@ func _perform_key(actor: Character, key: Key) -> void:
 	var peer := actor.get_multiplayer_authority()
 	if key == KEY_H:
 		_use_trunk(actor)
+	elif key == KEY_R and _map_in_reach(actor):
+		if multiplayer.is_server():
+			_queue_request({"peer": peer, "map": true})
+		else:
+			_request_map_pickup.rpc_id(1)
 	elif key == KEY_X or _held(peer) != null:
 		super(actor, key)
 	elif _holds_can(peer):
 		_submit_can_action(CanAction.REFUEL)
 	else:
 		_interact_with_nearest(actor)
+
+
+func _map_in_reach(actor: Character) -> bool:
+	if map_collected or actor.is_in_vehicle:
+		return false
+	var target := workshop_map.global_position + Vector3.UP * 0.04
+	if actor.global_position.distance_squared_to(target) > REACH * REACH:
+		return false
+	# Look over the top of the bench, instead of casting through its front from waist height.
+	var from := actor.global_position + Vector3.UP * 1.35
+	var query := PhysicsRayQueryParameters3D.create(from, target, WORLD_LAYER)
+	query.hit_from_inside = true
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+@rpc("any_peer", "reliable")
+func _request_map_pickup() -> void:
+	if multiplayer.is_server():
+		_queue_request({"peer": multiplayer.get_remote_sender_id(), "map": true})
+
+
+func _collect_map(peer: int) -> void:
+	var actor := _actor(peer)
+	if _check_actor(actor) != Result.OK or actor.get_multiplayer_authority() != peer or not _map_in_reach(actor):
+		return
+	map_collected = true
+	_publish_journey(refueled, _result, waiting_for_group)
+	if peer == 1:
+		_receive_result(Result.MAP_COLLECTED)
+	else:
+		_receive_result.rpc_id(peer, Result.MAP_COLLECTED)
 
 
 func _nearest_interactable(actor: Character) -> Carryable:
@@ -81,6 +119,9 @@ func _update_interaction_hint() -> void:
 	var actor := _actor(peer)
 	var level := get_parent()
 	if actor == null or actor.is_in_vehicle or level.is_camera_input_blocked() or level.main_menu.is_menu_visible():
+		return
+	if _map_in_reach(actor):
+		controls_hint = "R · Pegar mapa"
 		return
 	var wheel := _held(peer)
 	if wheel != null:
@@ -172,6 +213,9 @@ func _enqueue_trunk(peer: int, id: StringName, stow: bool, expected: int) -> voi
 
 
 func _handle_request(request: Dictionary) -> void:
+	if request.has("map"):
+		_collect_map(request.peer)
+		return
 	if not request.has("stow"):
 		super(request)
 		return
@@ -394,7 +438,7 @@ func _format_result(show_fuel_amount: bool) -> String:
 func _send_joining_state(peer: int, info: Dictionary) -> void:
 	super(peer, info)
 	if multiplayer.is_server() and peer != 1:
-		_receive_journey.rpc_id(peer, refueled, _result, waiting_for_group)
+		_receive_journey.rpc_id(peer, refueled, _result, waiting_for_group, map_collected)
 
 
 func _reset_parts() -> void:
@@ -402,17 +446,19 @@ func _reset_parts() -> void:
 	controls_hint = ""
 	_trunk_near = false
 	_trip_start_msec = -1
-	_receive_journey(false, {}, false)
+	_receive_journey(false, {}, false, false)
 
 
 func _publish_journey(has_refueled: bool, result: Dictionary, waiting := false) -> void:
-	_receive_journey(has_refueled, result, waiting)
+	_receive_journey(has_refueled, result, waiting, map_collected)
 	if not multiplayer.get_peers().is_empty():
-		_receive_journey.rpc(has_refueled, result, waiting)
+		_receive_journey.rpc(has_refueled, result, waiting, map_collected)
 
 
 @rpc("authority", "reliable")
-func _receive_journey(has_refueled: bool, result: Dictionary, waiting: bool) -> void:
+func _receive_journey(has_refueled: bool, result: Dictionary, waiting: bool, has_map: bool) -> void:
+	map_collected = has_map
+	workshop_map.visible = not has_map
 	refueled = has_refueled
 	_result = result
 	waiting_for_group = waiting

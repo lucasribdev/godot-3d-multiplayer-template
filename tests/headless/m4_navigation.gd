@@ -11,6 +11,7 @@ var _player: Character
 var _seats: VehicleSeats
 var _navigation: CanvasLayer
 var _map: TextureRect
+var _yard: Yard
 
 
 func _ready() -> void:
@@ -25,6 +26,7 @@ func _run() -> void:
 	_seats = level.vehicle_seats
 	_navigation = level.get_node("Navigation")
 	_map = _navigation.get_node("HUD/Map")
+	_yard = level.get_node("WheelYard")
 	if not _check(not _map.visible, "map is hidden before hosting"):
 		return
 	level.main_menu.nick_input.text = "NavigationTester"
@@ -37,8 +39,16 @@ func _run() -> void:
 		return
 	Network.leave_game()
 	await get_tree().process_frame
-	if _check(not _map.visible and _navigation._caption_remaining == 0.0, "leaving clears local navigation state"):
-		print("PASS M4 paper map, exact radio caption, driver and passenger cabin view")
+	if not _check(not _map.visible and _navigation._caption_remaining == 0.0, "leaving clears local navigation state"):
+		return
+	level.main_menu.host_button.pressed.emit()
+	await _press(KEY_M)
+	if _check(
+		not _yard.map_collected and _yard.workshop_map.is_visible_in_tree() and not _map.visible,
+		"new session restores the paper and locks map consultation",
+	):
+		Network.leave_game()
+		print("PASS M4 collection, new session reset, radio, and driver and passenger cabin view")
 		get_tree().quit(0)
 
 
@@ -57,15 +67,35 @@ func _garage_navigation() -> bool:
 		"garage radio played the approved Portuguese message with its caption",
 	):
 		return false
-	await _press(KEY_M)
-	if not _check(_map.visible and _map.texture != null, "paper map opens while walking"):
+	if not await _pick_up_map():
 		return false
-	if not await _check_context():
+	await _press(KEY_M)
+	if (
+		not _check(_map.visible and _map.texture != null, "collected paper opens while walking")
+		or not await _check_context()
+	):
 		return false
 	await _press(KEY_M)
 	if not _check(not _map.visible, "paper map closes with M"):
 		return false
 	return await _install_wheel()
+
+
+func _pick_up_map() -> bool:
+	await _press(KEY_M)
+	if not _check(not _map.visible and _yard.workshop_map.is_visible_in_tree(), "M is locked before collection"):
+		return false
+	_player.global_position = _yard.workshop_map.global_position + Vector3(0, -0.85, 1.05)
+	for _tick in 4:
+		await get_tree().physics_frame
+	var action: Label = _navigation._action
+	if not _check(action.is_visible_in_tree() and "R · Pegar mapa" in action.text, "paper offers its pickup action"):
+		return false
+	await _press(KEY_R)
+	return _check(
+		_yard.map_collected and not _yard.workshop_map.is_visible_in_tree() and not _map.visible,
+		"R removes the paper from the bench and unlocks M without opening the map",
+	)
 
 
 func _check_context() -> bool:
