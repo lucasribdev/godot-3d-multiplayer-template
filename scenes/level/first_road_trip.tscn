@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/level/roadtrip_navigation_landmarks.tscn" id="9_landmarks"]
 [ext_resource type="PackedScene" path="res://scenes/level/roadtrip_navigation_ui.tscn" id="10_navigation"]
 [ext_resource type="PackedScene" path="res://scenes/vehicles/fuel_can.tscn" id="11_can"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_battery.tscn" id="12_battery"]
 
 [sub_resource type="StandardMaterial3D" id="Material_cargo_pad"]
 albedo_color = Color(0.21, 0.26, 0.24, 1)
@@ -120,12 +121,14 @@ text = "Bocal · R"
 recovery_origin = NodePath("../Environment/RoadTrip")
 recovery_bounds = AABB(-38, -6, -20, 76, 31, 208)
 
-[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "repeater_panel", "workshop_map", "loose_surface", "additional_sockets", "additional_slot_labels")]
+[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "repeater_panel", "workshop_map", "battery", "maintenance_notice", "loose_surface", "additional_sockets", "additional_slot_labels")]
 script = ExtResource("7_journey")
 controls_hint = ""
 finish_marker = NodePath("../Environment/RoadTrip/Anchors/Finish")
 repeater_panel = NodePath("../Environment/RoadTrip/Landmarks/Repeater/PanelAccess")
 workshop_map = NodePath("../Environment/RoadTrip/Landmarks/WorkshopMap")
+battery = NodePath("Bateria")
+maintenance_notice = NodePath("../Environment/RoadTrip/Station/MaintenanceNotice")
 loose_surface = NodePath("../Environment/RoadTrip/Surfaces/ShortDirt")
 additional_sockets = [NodePath("../Environment/Vehicle/FrontLeft"), NodePath("../Environment/Vehicle/RearRight"), NodePath("../Environment/Vehicle/RearLeft")]
 additional_slot_labels = [NodePath("../Environment/Vehicle/SocketLabel2"), NodePath("../Environment/Vehicle/SocketLabel3"), NodePath("../Environment/Vehicle/SocketLabel4")]
@@ -193,6 +196,9 @@ font_size = 29
 outline_size = 7
 pixel_size = 0.007
 text = "GALÃO RESERVA"
+
+[node name="Bateria" parent="WheelYard" instance=ExtResource("12_battery")]
+position = Vector3(12.0, 0.15, 151.25)
 
 [node name="FuelHUD" parent="."]
 visible = false

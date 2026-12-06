@@ -129,6 +129,14 @@ size = Vector3(28, 0.025, 24)
 material = SubResource("Material_GarageConcrete")
 size = Vector3(27, 0.025, 25)
 
+[sub_resource type="BoxMesh" id="Mesh_MaintenanceApron"]
+material = SubResource("Material_GarageConcrete")
+size = Vector3(13, 0.024, 12.5)
+
+[sub_resource type="BoxMesh" id="Mesh_MaintenanceBoard"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(2.7, 0.98, 0.04)
+
 [sub_resource type="BoxMesh" id="Mesh_ArrivalPaving"]
 material = SubResource("Material_Concrete")
 size = Vector3(24, 0.025, 30)
@@ -929,6 +937,31 @@ font_size = 42
 pixel_size = 0.012
 text = "POSTO ABANDONADO"
 
+[node name="MaintenanceNotice" type="Label3D" parent="Station"]
+position = Vector3(4.48, 1.56, 52.8)
+rotation_degrees = Vector3(0, 180, 0)
+modulate = Color(1, 0.92, 0.72, 1)
+font_size = 34
+outline_size = 3
+pixel_size = 0.006
+text = "BATERIA RESERVA
+Casa depois da junção
+Deixe uma vaga de carga"
+
+[node name="Board" type="MeshInstance3D" parent="Station/MaintenanceNotice"]
+position = Vector3(0, 0, -0.038)
+mesh = SubResource("Mesh_MaintenanceBoard")
+
+[node name="MaintenancePostWest" type="MeshInstance3D" parent="Station"]
+position = Vector3(3.70, 0.57, 52.86)
+scale = Vector3(0.28, 0.28, 0.28)
+mesh = SubResource("Mesh_CanopyPost0")
+
+[node name="MaintenancePostEast" type="MeshInstance3D" parent="Station"]
+position = Vector3(5.26, 0.57, 52.86)
+scale = Vector3(0.28, 0.28, 0.28)
+mesh = SubResource("Mesh_CanopyPost0")
+
 [node name="ParkingSign" type="Label3D" parent="Station"]
 position = Vector3(8.8, 1.7, 57)
 billboard = 1
@@ -1206,6 +1239,76 @@ position = Vector3(6.25, 0.041, 56.95)
 cast_shadow = 0
 mesh = SubResource("Mesh_StationBayStop")
 
+[node name="Maintenance" type="Node3D" parent="."]
+
+[node name="Apron" type="MeshInstance3D" parent="Maintenance"]
+position = Vector3(9.0, 0.019, 149.5)
+mesh = SubResource("Mesh_MaintenanceApron")
+
+[node name="Turnoff" type="Label3D" parent="Maintenance"]
+position = Vector3(5.2, 1.25, 146.9)
+billboard = 1
+modulate = Color(1, 0.89, 0.60, 1)
+outline_size = 9
+font_size = 33
+pixel_size = 0.010
+text = "← MANUTENÇÃO"
+
+[node name="House" type="StaticBody3D" parent="Maintenance"]
+position = Vector3(13, 1.45, 155.2)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shell" type="MeshInstance3D" parent="Maintenance/House"]
+mesh = SubResource("Mesh_StationShop")
+
+[node name="Collision" type="CollisionShape3D" parent="Maintenance/House"]
+shape = SubResource("Shape_StationShop")
+
+[node name="DoorFrame" type="MeshInstance3D" parent="Maintenance/House"]
+position = Vector3(-0.95, -0.35, -3.02)
+mesh = SubResource("Mesh_ShopDoorFrame")
+
+[node name="Door" type="MeshInstance3D" parent="Maintenance/House"]
+position = Vector3(-0.95, -0.36, -3.05)
+mesh = SubResource("Mesh_ShopDoor")
+
+[node name="Shutter" type="MeshInstance3D" parent="Maintenance/House"]
+position = Vector3(1.06, 0.14, -3.045)
+mesh = SubResource("Mesh_ShopShutter")
+
+[node name="Gable" type="MeshInstance3D" parent="Maintenance/House"]
+position = Vector3(0, 1.74, 0)
+mesh = SubResource("Mesh_RoofGable")
+
+[node name="RoofWest" type="MeshInstance3D" parent="Maintenance/House"]
+position = Vector3(-1.235, 1.756, 0)
+rotation_degrees = Vector3(0, 0, 14)
+mesh = SubResource("Mesh_RoofWing")
+
+[node name="RoofEast" type="MeshInstance3D" parent="Maintenance/House"]
+position = Vector3(1.235, 1.756, 0)
+rotation_degrees = Vector3(0, 0, -14)
+mesh = SubResource("Mesh_RoofWing")
+
+[node name="Sign" type="Label3D" parent="Maintenance/House"]
+position = Vector3(0, 1.12, -3.11)
+rotation_degrees = Vector3(0, 180, 0)
+modulate = Color(1, 0.92, 0.72, 1)
+outline_size = 8
+font_size = 38
+pixel_size = 0.009
+text = "CASA DE MANUTENÇÃO"
+
+[node name="BatteryPickup" type="Label3D" parent="Maintenance"]
+position = Vector3(12, 0.72, 151.25)
+billboard = 1
+modulate = Color(1, 0.87, 0.55, 1)
+outline_size = 7
+font_size = 26
+pixel_size = 0.006
+text = "BATERIA RESERVA"
+
 [node name="Arrival" type="Node3D" parent="."]
 
 [node name="FinishPostWest" type="StaticBody3D" parent="Arrival"]
@@ -1295,6 +1398,9 @@ position = Vector3(0, 0, 159.5)
 
 [node name="DirtTurnaround" type="Marker3D" parent="Anchors"]
 position = Vector3(-15.5, 0.035, 79.5)
+
+[node name="MaintenanceParking" type="Marker3D" parent="Anchors"]
+position = Vector3(5.7, 0.56, 152.3)
 
 [node name="Repeater" type="Marker3D" parent="Anchors"]
 position = Vector3(-7.2, 0, 170)

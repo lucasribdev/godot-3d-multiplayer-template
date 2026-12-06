@@ -1,6 +1,10 @@
 extends "res://scripts/vehicles/fuel_yard.gd"
 
 const SURFACE_EDGE_BLEND := 1.0
+const MAINTENANCE_CLUE := (
+	"A bateria reserva do repetidor está na casa de manutenção, depois da junção. " + "Deixe um espaço no porta-malas."
+)
+
 const SerraTerrain := preload("res://scripts/level/serra_terrain.gd")
 
 @export var loose_surface: SerraTerrain
@@ -9,6 +13,8 @@ const SerraTerrain := preload("res://scripts/level/serra_terrain.gd")
 @export var finish_marker: Marker3D
 @export var repeater_panel: Marker3D
 @export var workshop_map: MeshInstance3D
+@export var battery: Carryable
+@export var maintenance_notice: Label3D
 
 var map_collected := false
 var refueled := false
@@ -20,6 +26,8 @@ var completed: bool:
 var _trip_start_msec := -1
 var _result: Dictionary = {}
 var _trunk_near := false
+var _battery_revision := 0
+var _battery_synced := false
 var _cargo: Dictionary[StringName, Carryable] = {}
 
 @onready var _trunk_access: Marker3D = seats.vehicle.get_node("TrunkAccess")
@@ -35,6 +43,7 @@ func _ready() -> void:
 	super()
 	for piece: Carryable in _parts.values() + _cans.values():
 		_cargo[piece.piece_id] = piece
+	_cargo[battery.piece_id] = battery
 	seats.driver_hands_occupied = _hand_full
 	var hatch := seats.vehicle.get_node("Wagon").find_child("Porta-malas", true, false) as Node3D
 	if hatch != null:
@@ -59,6 +68,13 @@ func _perform_key(actor: Character, key: Key) -> void:
 			_queue_request({"peer": peer, "map": true})
 		else:
 			_request_map_pickup.rpc_id(1)
+	elif key == KEY_R and _clue_in_reach(actor):
+		can_notice = ""
+		_notice = MAINTENANCE_CLUE
+		_notice_until = Time.get_ticks_msec() + 7500
+	elif _holds_battery(peer):
+		if key == KEY_X:
+			_submit_battery(false)
 	elif key == KEY_X:
 		super(actor, key)
 	elif _held(peer) != null:
@@ -71,6 +87,94 @@ func _perform_key(actor: Character, key: Key) -> void:
 		_submit_can_action(CanAction.REFUEL)
 	else:
 		_interact_with_nearest(actor)
+
+
+func _clue_in_reach(actor: Character) -> bool:
+	return not _hand_full(actor.get_multiplayer_authority()) and _in_reach(actor, maintenance_notice.global_position)
+
+
+func _holds_battery(peer: int) -> bool:
+	return battery.location == Carryable.Location.HAND and battery.holder_peer == peer
+
+
+func _hand_full(peer: int) -> bool:
+	return _holds_battery(peer) or super(peer)
+
+
+func _submit_battery(pick_up: bool) -> void:
+	if multiplayer.is_server():
+		_enqueue_battery(multiplayer.get_unique_id(), pick_up, _battery_revision)
+	elif _battery_synced:
+		_request_battery.rpc_id(1, pick_up, _battery_revision)
+
+
+@rpc("any_peer", "reliable")
+func _request_battery(pick_up: bool, expected: int) -> void:
+	if multiplayer.is_server():
+		_enqueue_battery(multiplayer.get_remote_sender_id(), pick_up, expected)
+
+
+func _enqueue_battery(peer: int, pick_up: bool, expected: int) -> void:
+	if peer > 0 and expected >= 0:
+		_queue_request({"peer": peer, "battery": pick_up, "expected": expected})
+
+
+func _handle_battery_request(actor: Character, request: Dictionary) -> Result:
+	if request.expected != _battery_revision:
+		return Result.STALE
+	var allowed := _check_actor(actor)
+	if allowed != Result.OK:
+		return allowed
+	var peer := actor.get_multiplayer_authority()
+	if request.battery:
+		return _take_battery(actor, peer)
+	if not _holds_battery(peer):
+		return Result.WRONG_STATE
+	var pose := _drop_pose(actor, battery)
+	if not pose.origin.is_finite():
+		return Result.NO_DROP
+	_place_on_ground(battery, pose)
+	_publish_battery()
+	return Result.BATTERY_DROPPED
+
+
+func _take_battery(actor: Character, peer: int) -> Result:
+	var checked := _check_pickup(actor, peer, battery)
+	if checked != Result.OK:
+		return checked
+	_drop_reservations.erase(battery)
+	battery.place(Carryable.Location.HAND, _grip_pose(actor), peer)
+	_publish_battery()
+	return Result.BATTERY_TAKEN
+
+
+func _battery_record() -> Dictionary:
+	return {
+		"id": battery.piece_id,
+		"location": battery.location,
+		"holder": battery.holder_peer,
+		"slot": battery.stored_slot,
+		"pose": battery.global_transform if battery.location == Carryable.Location.GROUND else Transform3D.IDENTITY,
+	}
+
+
+func _publish_battery() -> void:
+	_battery_revision += 1
+	if not multiplayer.get_peers().is_empty():
+		_receive_battery.rpc(_battery_revision, _battery_record())
+
+
+@rpc("authority", "reliable")
+func _receive_battery(revision: int, state: Dictionary) -> void:
+	if (_battery_synced and revision <= _battery_revision) or state.id != battery.piece_id:
+		return
+	_battery_synced = true
+	_battery_revision = revision
+	if state.location == Carryable.Location.STOWED:
+		battery.stow(state.slot, _cargo_pose(battery, state.slot))
+	else:
+		var pose: Transform3D = state.pose if state.location == Carryable.Location.GROUND else battery.global_transform
+		battery.place(state.location, pose, state.holder)
 
 
 func _map_in_reach(actor: Character) -> bool:
@@ -110,6 +214,8 @@ func _nearest_interactable(actor: Character) -> Carryable:
 	for piece: Carryable in _cargo.values():
 		if piece.location == Carryable.Location.HAND or piece.location == Carryable.Location.STOWED:
 			continue
+		if piece == battery and not (multiplayer.is_server() or _battery_synced):
+			continue
 		var point := (
 			_sockets[(piece as Wheel).installed_slot].global_position
 			if piece.location == Carryable.Location.INSTALLED
@@ -126,6 +232,8 @@ func _interact_with_nearest(actor: Character) -> void:
 	var target := _nearest_interactable(actor)
 	if target is FuelCan:
 		_submit_can_action(CanAction.PICK_UP, target)
+	elif target == battery:
+		_submit_battery(true)
 	elif target != null:
 		var wheel := target as Wheel
 		var action := Action.REMOVE if wheel.location == Carryable.Location.INSTALLED else Action.PICK_UP
@@ -165,8 +273,13 @@ func _update_interaction_hint() -> void:
 	if _map_in_reach(actor):
 		controls_hint = "R · Pegar mapa"
 		return
+	if _clue_in_reach(actor):
+		controls_hint = "R · Ler aviso da manutenção"
+		return
 	var wheel := _held(peer)
-	if wheel != null:
+	if _holds_battery(peer):
+		controls_hint = "X · Soltar bateria"
+	elif wheel != null:
 		if not _parked_for_hint():
 			return
 		controls_hint = "X · Soltar roda"
@@ -188,6 +301,8 @@ func _update_interaction_hint() -> void:
 		var target := _nearest_interactable(actor)
 		if target is FuelCan:
 			controls_hint = "R · Pegar " + (target as FuelCan).cargo_name.to_lower()
+		elif target == battery:
+			controls_hint = "R · Pegar bateria"
 		elif target is Wheel and _parked_for_hint():
 			var action := "Remover" if target.location == Carryable.Location.INSTALLED else "Pegar"
 			controls_hint = "R · %s roda %s" % [action, target.variant_name]
@@ -207,6 +322,8 @@ func _trunk_item(slot_index: int) -> Carryable:
 
 
 func _cargo_in_hand(peer: int) -> Carryable:
+	if _holds_battery(peer):
+		return battery
 	var wheel: Carryable = _held(peer)
 	return wheel if wheel != null else _held_can(peer)
 
@@ -251,6 +368,8 @@ func _use_trunk(actor: Character) -> void:
 
 
 func _trunk_version(piece: Carryable) -> int:
+	if piece == battery:
+		return _battery_revision
 	return _can_version(piece as FuelCan) if piece is FuelCan else _part_versions[piece.piece_id]
 
 
@@ -272,17 +391,20 @@ func _handle_request(request: Dictionary) -> void:
 	if request.has("map"):
 		_collect_map(request.peer)
 		return
-	if not request.has("stow"):
+	if not request.has("stow") and not request.has("battery"):
 		super(request)
 		return
 	var peer: int = request.peer
 	var actor := _actor(peer)
 	if not is_instance_valid(actor) or actor.get_multiplayer_authority() != peer:
 		return
-	var piece := _cargo[request.id]
 	var result := Result.TRUNK_CHANGED
-	if request.expected == _trunk_version(piece):
-		result = _move_trunk_piece(actor, piece, request.stow, request.cargo_slot)
+	if request.has("battery"):
+		result = _handle_battery_request(actor, request)
+	else:
+		var piece := _cargo[request.id]
+		if request.expected == _trunk_version(piece):
+			result = _move_trunk_piece(actor, piece, request.stow, request.cargo_slot)
 	if peer == 1:
 		_receive_result(result)
 	elif peer in multiplayer.get_peers():
@@ -297,7 +419,9 @@ func _move_trunk_piece(actor: Character, piece: Carryable, stow: bool, slot_inde
 		piece.stow(slot_index, _cargo_pose(piece, slot_index))
 	else:
 		piece.place(Carryable.Location.HAND, _grip_pose(actor), actor.get_multiplayer_authority())
-	if piece is FuelCan:
+	if piece == battery:
+		_publish_battery()
+	elif piece is FuelCan:
 		_publish_can_change(piece)
 	else:
 		_publish_change(piece as Wheel)
@@ -356,6 +480,7 @@ func _update_trunk_hint() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	_update_battery_visual()
 	for piece: Carryable in _cargo.values():
 		if piece.location == Carryable.Location.STOWED:
 			piece.global_transform = _cargo_pose(piece, piece.stored_slot)
@@ -363,6 +488,15 @@ func _process(delta: float) -> void:
 	_trunk_slots.visible = _trunk_near
 	if _trunk_near:
 		_trunk_slots.text = "Porta-malas\n1 · %s    2 · %s" % [_cargo_label(0), _cargo_label(1)]
+
+
+func _update_battery_visual() -> void:
+	var ready := multiplayer.has_multiplayer_peer() and (multiplayer.is_server() or _battery_synced)
+	var holder := _actor(battery.holder_peer) if ready and battery.location == Carryable.Location.HAND else null
+	battery.visible = ready and (battery.location != Carryable.Location.HAND or is_instance_valid(holder))
+	battery.collision_layer = 4 if ready and battery.location == Carryable.Location.GROUND else 0
+	if is_instance_valid(holder):
+		battery.global_transform = _grip_pose(holder)
 
 
 func _in_reach(actor: Character, point: Vector3) -> bool:
@@ -431,6 +565,7 @@ func wheel_setup_text() -> String:
 
 func _recover_holders() -> void:
 	super()
+	_recover_battery()
 	for piece: Wheel in _parts.values():
 		if piece.location == Wheel.Location.INSTALLED or piece.location == Wheel.Location.STOWED:
 			continue
@@ -446,6 +581,23 @@ func _recover_holders() -> void:
 		if pose.origin.is_finite():
 			_place_on_ground(piece, pose)
 			_publish_change(piece)
+
+
+func _recover_battery() -> void:
+	if battery.location == Carryable.Location.STOWED:
+		return
+	var position := battery.global_position
+	if battery.location == Carryable.Location.HAND:
+		var holder := _actor(battery.holder_peer)
+		position = (
+			holder.global_position if is_instance_valid(holder) and not holder.is_queued_for_deletion() else Vector3.INF
+		)
+	if _in_yard(position) and battery.global_transform.is_finite():
+		return
+	var pose := _safe_spawn(battery)
+	if pose.origin.is_finite():
+		_place_on_ground(battery, pose)
+		_publish_battery()
 
 
 func _physics_process(delta: float) -> void:
@@ -599,6 +751,7 @@ func _send_joining_state(peer: int, info: Dictionary) -> void:
 	super(peer, info)
 	if multiplayer.is_server() and peer != 1:
 		_receive_journey.rpc_id(peer, refueled, _result, waiting_for_group, map_collected)
+		_receive_battery.rpc_id(peer, _battery_revision, _battery_record())
 
 
 func _reset_parts() -> void:
@@ -606,6 +759,9 @@ func _reset_parts() -> void:
 	controls_hint = ""
 	_trunk_near = false
 	_trip_start_msec = -1
+	_battery_revision = 0
+	_battery_synced = false
+	battery.reset_to_spawn()
 	_receive_journey(false, {}, false, false)
 
 

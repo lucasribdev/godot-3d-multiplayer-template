@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/yard_carryable.gd" id="1_carryable"]
+
+[sub_resource type="StandardMaterial3D" id="Material_body"]
+albedo_color = Color(0.13, 0.17, 0.21, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Material_lid"]
+albedo_color = Color(0.29, 0.34, 0.37, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Material_positive"]
+albedo_color = Color(0.71, 0.23, 0.13, 1)
+roughness = 0.7
+
+[sub_resource type="BoxMesh" id="Mesh_case"]
+material = SubResource("Material_body")
+size = Vector3(0.36, 0.20, 0.23)
+
+[sub_resource type="BoxMesh" id="Mesh_lid"]
+material = SubResource("Material_lid")
+size = Vector3(0.37, 0.032, 0.24)
+
+[sub_resource type="CylinderMesh" id="Mesh_terminal"]
+material = SubResource("Material_lid")
+top_radius = 0.022
+bottom_radius = 0.026
+height = 0.027
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxShape3D" id="Shape_battery"]
+size = Vector3(0.37, 0.26, 0.24)
+
+[node name="Bateria" type="StaticBody3D"]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_carryable")
+piece_id = &"roadtrip_repeater_battery"
+
+[node name="Case" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.027, 0)
+mesh = SubResource("Mesh_case")
+
+[node name="Lid" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.087, 0)
+mesh = SubResource("Mesh_lid")
+
+[node name="Negative" type="MeshInstance3D" parent="."]
+position = Vector3(-0.121, 0.115, -0.060)
+mesh = SubResource("Mesh_terminal")
+
+[node name="Positive" type="MeshInstance3D" parent="."]
+position = Vector3(0.121, 0.115, -0.060)
+mesh = SubResource("Mesh_terminal")
+material_override = SubResource("Material_positive")
+
+[node name="Label" type="Label3D" parent="."]
+position = Vector3(0, -0.02, -0.117)
+rotation_degrees = Vector3(0, 180, 0)
+modulate = Color(1, 0.87, 0.5, 1)
+font_size = 24
+outline_size = 4
+pixel_size = 0.0032
+text = "12 V"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_battery")
