@@ -17,6 +17,7 @@ var _start_tick: int
 var _station_tick: int
 var _high_point: float
 var _contact_grip_confirmed: bool
+var _maintenance_slot := -1
 var _split_tick: int
 var _merge_tick: int
 var _split_entry: Vector4
@@ -47,10 +48,10 @@ func _run() -> void:
 		for terrain_count: int in [0, 2, 4]:
 			if not await _drive_route(branch, terrain_count):
 				return
-			if branch == "Dirt" and terrain_count == 0:
+			if branch == "Dirt" and terrain_count == 0 and not await _check_surface_border():
+				return
+			if branch == "Dirt" and terrain_count == 2:
 				if not await _check_turnaround() or not await _check_recovery():
-					return
-				if not await _check_surface_border():
 					return
 			var main_menu_button: Button = _level.pause_menu.get_node("Overlay/Panel/MarginContainer/Buttons/MainMenu")
 			main_menu_button.pressed.emit()
@@ -64,6 +65,8 @@ func _run() -> void:
 					and not _yard.completed
 					and not _level.get_node("Navigation")._heard_repeater
 					and _yard._trip_start_msec < 0
+					and _yard.battery.location == Yard.Carryable.Location.GROUND
+					and _yard.battery.global_position.is_equal_approx(_yard.battery.spawn_pose.origin)
 				),
 				"leaving clears the session and returns to the RoadTrip menu",
 			):
@@ -187,10 +190,12 @@ func _drive_route(branch: String, terrain_count: int) -> bool:
 	_merge_tick = -1
 	_high_point = 0.0
 	_contact_grip_confirmed = false
+	_maintenance_slot = (0 if branch == "Asphalt" else 1) if terrain_count == 0 else -1
 	if not await _start_trip() or not _check_layout():
 		return false
 	var car := _seats.vehicle
 	var route := _waypoints(branch)
+	var maintenance: Marker3D = _road.get_node("Anchors/MaintenanceParking")
 	var fork: Marker3D = _road.get_node("Anchors/Fork")
 	var merge: Marker3D = _road.get_node("Anchors/Merge")
 	var epoch: int = _seats._drive._pose_epoch
@@ -210,7 +215,11 @@ func _drive_route(branch: String, terrain_count: int) -> bool:
 		var offset := route[index] - position
 		offset.y = 0
 		var target_is_fork := route[index] == fork.global_position
-		if (target_is_fork and _split_tick >= 0) or (not target_is_fork and offset.length() < 2.0):
+		var near_maintenance := _maintenance_slot >= 0 and position.z > 141.0
+		var reach := 1.55 if near_maintenance else 2.0
+		if (target_is_fork and _split_tick >= 0) or (not target_is_fork and offset.length() < reach):
+			if route[index] == maintenance.global_position and not await _service_maintenance():
+				return false
 			index += 1
 			if index == route.size():
 				_release_drive()
@@ -222,10 +231,13 @@ func _drive_route(branch: String, terrain_count: int) -> bool:
 				and car.fuel_tank.level_liters > 0.0
 				and _driver_faces_forward()
 			),
-			"trip upright and powered on %s near %s (%.3f L)" % [branch, position, car.fuel_tank.level_liters],
+			(
+				"trip upright and powered on %s near %s, target %s (%.3f L)"
+				% [branch, position, route[index], car.fuel_tank.level_liters]
+			),
 		):
 			return false
-		_steer_toward(car, route[index])
+		_steer_toward(car, route[index], 3.6 if near_maintenance else TARGET_SPEED)
 		await _tree.physics_frame
 	return _check(false, "%s stalled at waypoint %d by %s" % [branch, index, car.global_position])
 
@@ -271,8 +283,10 @@ func _service_station(terrain_count: int) -> bool:
 		await _tree.physics_frame
 	if (
 		not _check(not _player.is_in_vehicle, "exit at station")
+		or not await _read_maintenance_notice()
 		or not await _refuel(arrival_fuel)
 		or not await _check_station_stock()
+		or (_maintenance_slot >= 0 and not await _load_two_cans())
 	):
 		return false
 	for index in terrain_count:
@@ -301,6 +315,135 @@ func _check_station_stock() -> bool:
 		if not _check(_yard._nearest_interactable(_player) == spare, "each station spare is reachable from the aisle"):
 			return false
 	return true
+
+
+func _read_maintenance_notice() -> bool:
+	_player.global_position = _yard.maintenance_notice.global_position + Vector3(0, -1.45, -0.7)
+	await _press_interaction(KEY_R, "R · Ler aviso da manutenção")
+	return _check(
+		"Deixe um espaço no porta-malas" in _yard.interaction_notice(),
+		"the driver can inspect the maintenance clue before choosing cargo",
+	)
+
+
+func _load_two_cans() -> bool:
+	var cans: Array[Yard.Carryable] = [_yard.can, _yard._cargo[&"roadtrip_reserve_can"]]
+	for slot in 2:
+		var item := cans[slot]
+		_player.global_position = item.global_position + Vector3(-0.75, -0.1, 0)
+		await _press_interaction(KEY_R, "R · Pegar galão")
+		if not _check(_yard._cargo_in_hand(1) == item, "the selected can is carried"):
+			return false
+		await _approach_trunk(slot)
+		await _press_interaction(KEY_H, "H · Guardar no espaço %d" % (slot + 1))
+		if not _check(_yard._trunk_item(slot) == item, "both cargo spaces can already be occupied"):
+			return false
+	return true
+
+
+func _service_maintenance() -> bool:
+	_release_drive()
+	Input.action_press("jump")
+	var parked := await _parked()
+	Input.action_release("jump")
+	if not parked:
+		return false
+	_seats.request_exit()
+	for _step in 60:
+		if not _player.is_in_vehicle:
+			break
+		await _tree.physics_frame
+	if not _check(not _player.is_in_vehicle, "the maintenance apron supports disembarking"):
+		return false
+	if not await _swap_for_battery() or not await _board_driver():
+		return false
+	return await _reverse_from_maintenance()
+
+
+func _reverse_from_maintenance() -> bool:
+	var car := _seats.vehicle
+	Input.action_press("move_backward", 0.78)
+	for _tick in 370:
+		if car.global_position.x < 0.9:
+			break
+		await _tree.physics_frame
+	Input.action_release("move_backward")
+	Input.action_press("jump")
+	var parked := await _parked()
+	Input.action_release("jump")
+	return _check(parked and car.global_position.x < 1.2, "reverse onto the shared approach before the gate")
+
+
+func _swap_for_battery() -> bool:
+	var battery := _yard.battery
+	var slot := _maintenance_slot
+	var previous := _yard._trunk_item(slot)
+	var other := _yard._trunk_item(1 - slot)
+	var liters := (previous as Yard.FuelCan).level_liters
+	if not await _pick_maintenance_item(battery, "R · Pegar bateria"):
+		return false
+	await _approach_trunk(slot)
+	await _press_interaction(KEY_H, "Porta-malas cheio")
+	if not _check(
+		_yard._holds_battery(1) and _yard._trunk_item(slot) == previous and _yard._trunk_item(1 - slot) == other,
+		"a full trunk leaves the battery in the hand and both cans in place",
+	):
+		return false
+	if not await _drop_maintenance_item(battery, Vector3(10.1, 0.12, 146.4)):
+		return false
+	await _approach_trunk(slot)
+	await _press_interaction(KEY_H, "H · Retirar do espaço %d" % (slot + 1))
+	if not await _drop_maintenance_item(previous, Vector3(13.8, 0.12, 148.1)):
+		return false
+	if not await _pick_maintenance_item(battery, "R · Pegar bateria"):
+		return false
+	await _approach_trunk(slot)
+	await _press_interaction(KEY_H, "H · Guardar no espaço %d" % (slot + 1))
+	return await _verify_maintenance_cargo(previous as Yard.FuelCan, other, slot, liters)
+
+
+func _verify_maintenance_cargo(can_left: Yard.FuelCan, other: Yard.Carryable, slot: int, liters: float) -> bool:
+	if not await _pick_maintenance_item(can_left, "R · Pegar galão"):
+		return false
+	if not _check(is_equal_approx(can_left.level_liters, liters), "the unloaded can is recovered with the same volume"):
+		return false
+	if not await _drop_maintenance_item(can_left, Vector3(13.8, 0.12, 148.1)):
+		return false
+	if _check(
+		_yard._trunk_item(slot) == _yard.battery and _yard._trunk_item(1 - slot) == other,
+		"battery stored in the freed slot without moving the other can",
+	):
+		print(
+			"PASS maintenance | full-trunk refusal, safe drops, can recovered, departure with battery in slot ",
+			slot + 1
+		)
+		return true
+	return false
+
+
+func _approach_trunk(slot: int) -> void:
+	var side := 0.72 if slot == 0 else -0.72
+	_player.global_position = _seats.vehicle.to_global(Vector3(side, -0.33, -2.34))
+	await _tree.physics_frame
+
+
+func _pick_maintenance_item(item: Yard.Carryable, hint: String) -> bool:
+	_player.global_position = item.global_position + Vector3(-0.75, -0.12, -0.26)
+	await _press_interaction(KEY_R, hint)
+	return _check(_yard._cargo_in_hand(1) == item, "carried the same object by ID " + item.piece_id)
+
+
+func _drop_maintenance_item(item: Yard.Carryable, point: Vector3) -> bool:
+	_player.global_position = point
+	await _press_interaction(KEY_X)
+	return _check(
+		(
+			item.location == Yard.Carryable.Location.GROUND
+			and item.collision_layer == 4
+			and item.global_position.distance_to(point) < 1.6
+		),
+		"the same cargo can be left on solid ground near the house",
+	)
 
 
 func _refuel(arrival_fuel: float) -> bool:
@@ -379,11 +522,11 @@ func _driver_faces_forward() -> bool:
 	return _player._body.global_basis.z.dot(_seats.vehicle.global_basis.z) > 0.9
 
 
-func _steer_toward(car: Vehicle, target: Vector3) -> void:
+func _steer_toward(car: Vehicle, target: Vector3, speed_target := TARGET_SPEED) -> void:
 	var local := car.to_local(Vector3(target.x, car.global_position.y, target.z))
 	var steer := clampf(-atan2(local.x, local.z) * 2.8, -1.0, 1.0)
 	var speed := car.linear_velocity.dot(car.global_basis.z)
-	Input.action_press("move_forward", clampf((TARGET_SPEED - speed) * 0.8, 0.0, 1.0))
+	Input.action_press("move_forward", clampf((speed_target - speed) * 0.8, 0.0, 1.0))
 	Input.action_press("move_left", maxf(-steer, 0.0))
 	Input.action_press("move_right", maxf(steer, 0.0))
 
@@ -403,6 +546,14 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 	await _tree.physics_frame
 	var parking_valid := _yard._ready_at_finish() and not _yard.completed
 	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "parking does not complete the trip"):
+		return false
+	if (
+		_maintenance_slot >= 0
+		and not _check(
+			_yard._trunk_item(_maintenance_slot) == _yard.battery,
+			"the same battery reached the repeater area in its cargo slot",
+		)
+	):
 		return false
 	if not await _activate_on_foot() or not _check_result():
 		return false
@@ -570,7 +721,7 @@ func _check_recovery() -> bool:
 	if not await _board_driver():
 		return false
 	var recovery_epoch: int = _seats._drive._pose_epoch
-	var wheel: Node3D = _yard._parts[TERRAIN_PREFIX + "1"]
+	var wheel: Node3D = _yard._parts[TERRAIN_PREFIX + "4"]
 	var apron := Vector3(0.0, 0.56, 179.0)
 	wheel.global_position = apron + Vector3(1.9, -0.06, 0.0)
 	_yard.can.global_position = apron + Vector3(-2.0, -0.35, 0.0)
@@ -590,6 +741,7 @@ func _check_recovery() -> bool:
 	var outside := Vector3(0.0, 0.56, 190.0)
 	wheel.global_position = outside
 	_yard.can.global_position = outside
+	_yard.battery.global_position = outside
 	_seats._drive.teleport(Transform3D(Basis.IDENTITY, outside))
 	for _tick in 120:
 		if (
@@ -599,8 +751,10 @@ func _check_recovery() -> bool:
 			and _player.global_position.distance_to(_seats.vehicle.global_position) < 10.0
 			and _yard._in_yard(wheel.global_position)
 			and _yard._in_yard(_yard.can.global_position)
+			and _yard.battery.location == Yard.Carryable.Location.GROUND
+			and _yard.battery.global_position.distance_to(_yard.battery.spawn_pose.origin) < 2.0
 		):
-			print("PASS recovery | vehicle, occupied seat, wheel and can")
+			print("PASS recovery | vehicle, occupied seat, wheel, can and unique battery")
 			return true
 		await _tree.physics_frame
 	return _check(false, "vehicle, occupant and dropped resources return from outside the road bounds")
@@ -616,8 +770,17 @@ func _parked() -> bool:
 
 func _waypoints(branch: String) -> Array[Vector3]:
 	var result: Array[Vector3] = []
-	for name in ["Approach", branch, "Arrival"]:
+	for name in ["Approach", branch]:
 		for point: Marker3D in _road.get_node("Routes/" + name).get_children():
+			result.append(point.global_position)
+	if _maintenance_slot >= 0:
+		result.append(Vector3(0.4, 0.0, 147.3))
+		result.append(Vector3(2.6, 0.0, 149.9))
+		result.append(_road.get_node("Anchors/MaintenanceParking").global_position)
+		result.append(Vector3(0.0, 0.0, 159.0))
+		result.append(Vector3(0.2, 0.0, 163.4))
+	else:
+		for point: Marker3D in _road.get_node("Routes/Arrival").get_children():
 			result.append(point.global_position)
 	return result
 

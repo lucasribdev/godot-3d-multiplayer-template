@@ -150,6 +150,7 @@ def vehicle_session(engine, logs, control, env, scenario):
         "road_duo": "m3_road_coop",
         "human_carry": "m5_human_carry",
         "trunk_duo": "road_trip_trunk",
+        "battery_duo": "road_trip_trunk",
         "road_finish_playable": "m3_road_finish",
     }.get(scenario, "m0_remote")
     args = [] if scenario == "seats" else [scenario]
@@ -182,10 +183,10 @@ def vehicle_session(engine, logs, control, env, scenario):
         start("server")
         await_event(*processes["server"], "server-ready")
         first_clients = ("driver", "observer") if scene == "m0_remote" else ("alice", "bob")
-        for role in first_clients[:1] if scenario in ("road_duo", "human_carry", "trunk_duo") else first_clients:
+        for role in first_clients[:1] if scenario in ("road_duo", "human_carry", "trunk_duo", "battery_duo") else first_clients:
             start(role)
-        if scenario.endswith("playable") or scenario in ("road_duo", "human_carry", "trunk_duo"):
-            wait_flag("join-late", timeout=50 if scenario in ("road_duo", "trunk_duo") else 20)
+        if scenario.endswith("playable") or scenario in ("road_duo", "human_carry", "trunk_duo", "battery_duo"):
+            wait_flag("join-late", timeout=50 if scenario in ("road_duo", "trunk_duo", "battery_duo") else 20)
             start("late")
         if scenario == "playable":
             wait_flag("try-fifth")
@@ -263,7 +264,7 @@ def validate(logs):
                 print(log.read_text().strip())
             smoke(engine, logs, scratch / "control", env)
             for scenario in (
-                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable", "road_playable", "road_duo", "human_carry", "road_finish_playable", "trunk_duo",
+                "seats", "dedicated", "playable", "wheel_dedicated", "wheel_playable", "fuel_dedicated", "fuel_playable", "road_playable", "road_duo", "human_carry", "road_finish_playable", "trunk_duo", "battery_duo",
             ):
                 vehicle_session(engine, logs / scenario, scratch / scenario, env, scenario)
 

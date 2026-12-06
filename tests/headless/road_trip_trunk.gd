@@ -6,6 +6,7 @@ const ASPHALT := &"yard_wheel_01"
 const TERRAIN := &"roadtrip_station_terrain_1"
 const MAIN_CAN := &"yard_fuel_can_01"
 const RESERVE := &"roadtrip_reserve_can"
+const BATTERY := &"roadtrip_repeater_battery"
 const PAIRS := [[ASPHALT, TERRAIN], [ASPHALT, MAIN_CAN], [MAIN_CAN, TERRAIN], [MAIN_CAN, RESERVE]]
 
 var _level: Node3D
@@ -47,15 +48,16 @@ func _run() -> void:
 	_peer = multiplayer.get_unique_id()
 	_local = _yard._actor(_peer)
 	var passed: bool
+	var battery_case := args.size() == 3 and args[0] == "battery_duo"
 	match _role:
 		"solo":
 			passed = await _run_solo()
 		"server":
-			passed = await _run_host()
+			passed = await _battery_host() if battery_case else await _run_host()
 		"alice":
-			passed = await _run_client()
+			passed = await _battery_client() if battery_case else await _run_client()
 		"late":
-			passed = await _run_late()
+			passed = await _battery_late() if battery_case else await _run_late()
 	if passed:
 		Network.leave_game()
 		await _tree.process_frame
@@ -361,6 +363,244 @@ func _run_late() -> bool:
 	return true
 
 
+func _battery_host() -> bool:
+	if not await _stage_battery_test() or not await _contest_battery_as_host():
+		return false
+	if not await _test_battery_full() or not await _clear_space_for_battery():
+		return false
+	_mark("battery-stowed")
+	if not await _wait(
+		func(): return _flag("battery-withdrawn") and _yard.battery.holder_peer > 1, "client withdrew the same battery"
+	):
+		return false
+	_mark("battery-remote-holder-verified")
+	if not await _wait(
+		func(): return _flag("battery-restowed") and _slots_are([BATTERY, RESERVE]), "client returned it to slot 1"
+	):
+		return false
+	if not await _finish_with_battery():
+		return false
+	_mark("join-late")
+	return await _wait(func(): return _flag("battery-late-confirmed"), "late joining client sees battery at repeater")
+
+
+func _stage_battery_test() -> bool:
+	if not await _wait(func(): return Network.players.size() == 2, "client registered"):
+		return false
+	# Both branches drive to the house in the solo regression. Isolate the shared stop here.
+	var wheel := _piece(ASPHALT) as Yard.Wheel
+	wheel.mount(0, _yard.socket.global_transform)
+	_yard._publish_change(wheel)
+	_seats._drive.teleport(Transform3D(Basis.IDENTITY, Vector3(0, 0.56, 148.5)))
+	if not await _wait(
+		func(): return absf(_seats.vehicle.global_position.z - 148.5) < 1.0 and _seats.is_parked(),
+		"wagon stopped at the common maintenance access",
+	):
+		return false
+	# Isolate the cargo operations from the initial repositioning of the chassis.
+	_seats.vehicle.freeze = true
+	_seats.vehicle.linear_velocity = Vector3.ZERO
+	_seats.vehicle.angular_velocity = Vector3.ZERO
+	for slot in 2:
+		var id := MAIN_CAN if slot == 0 else RESERVE
+		if not await _pick(id) or not await _stow(slot, id):
+			return false
+	_local.global_position = _yard.battery.global_position + Vector3(-0.85, -0.12, -0.38)
+	return true
+
+
+func _contest_battery_as_host() -> bool:
+	_mark("battery-ready")
+	if not await _wait(_client_at_battery, "remote actor is in battery reach"):
+		return false
+	var revision := _yard._battery_revision
+	_mark("battery-go")
+	_yard._enqueue_battery(_peer, true, revision)
+	if not await _wait(
+		func(): return _flag("battery-client-attempt") and _yard.battery.holder_peer != 0,
+		"the two battery requests were submitted",
+	):
+		return false
+	if not _check(_yard._battery_revision == revision + 1, "one host accepted pickup for the only battery"):
+		return false
+	_mark("battery-winner", str(_yard.battery.holder_peer))
+	if _yard._holds_battery(_peer):
+		return await _wait(func(): return _flag("battery-client-refused"), "remote stale pickup did not duplicate it")
+	if not await _wait(func(): return _flag("battery-released"), "winning client left the battery on safe ground"):
+		return false
+	return await _pick(BATTERY)
+
+
+func _client_at_battery() -> bool:
+	if not _flag("battery-contender"):
+		return false
+	for peer in multiplayer.get_peers():
+		var actor := _yard._actor(peer)
+		if actor != null and _yard._in_reach(actor, _yard.battery.global_position):
+			return true
+	return false
+
+
+func _test_battery_full() -> bool:
+	_at_trunk(0)
+	await _settle_position()
+	await _key(KEY_H)
+	if not _check(
+		(
+			_yard._holds_battery(1)
+			and _slots_are([MAIN_CAN, RESERVE])
+			and _volumes_intact()
+			and _yard._notice == Yard.MESSAGES[Yard.Result.TRUNK_FULL]
+		),
+		"full cargo refused the battery without replacing either can",
+	):
+		return false
+	_mark("battery-full")
+	if not await _wait(func(): return _flag("battery-full-confirmed"), "client sees both cans and the battery in hand"):
+		return false
+	return await _check_driver_blocked()
+
+
+func _clear_space_for_battery() -> bool:
+	if not await _leave_on_apron(BATTERY, Vector3(10.4, 0.12, 146.6)) or not await _take(0, MAIN_CAN):
+		return false
+	var set_down := Vector3(13.4, 0.12, 148.3)
+	if not await _leave_on_apron(MAIN_CAN, set_down) or not await _pick(BATTERY) or not await _stow(0, BATTERY):
+		return false
+	if not await _pick(MAIN_CAN) or not await _leave_on_apron(MAIN_CAN, set_down):
+		return false
+	return _check(_slots_are([BATTERY, RESERVE]) and _volumes_intact(), "returned to recover the original can")
+
+
+func _finish_with_battery() -> bool:
+	_seats.vehicle.freeze = false
+	await _tree.physics_frame
+	_local.global_position = _seats.vehicle.to_global(Vector3(1.65, -0.34, 0.66))
+	_seats.request_entry(0)
+	if not await _wait(func(): return _seats.occupant(0) == _peer, "can drive after stowing the battery"):
+		return false
+	Input.action_press("move_forward")
+	var arrived := await _wait(
+		func(): return _seats.vehicle.global_position.z > 161.0 and _cargo_attached(),
+		"vehicle reached the repeater with its battery",
+		true,
+	)
+	Input.action_release("move_forward")
+	Input.action_press("jump")
+	var parked := await _wait(_seats.is_parked, "parked by the repeater")
+	Input.action_release("jump")
+	if not _check(
+		arrived and parked and _slots_are([BATTERY, RESERVE]), "shared trip leaves the battery ready for #72"
+	):
+		return false
+	print("SMOKE battery | single pickup winner | full refusal | reloaded and recovered can | delivered to repeater")
+	_mark("battery-arrived")
+	return true
+
+
+func _battery_client() -> bool:
+	if not await _contest_battery_as_client():
+		return false
+	if not await _wait(
+		func():
+			return (
+				_flag("battery-full")
+				and _slots_are([MAIN_CAN, RESERVE])
+				and _yard._holds_battery(1)
+				and _volumes_intact()
+			),
+		"client sees both original cans and the battery in the host's hand",
+	):
+		return false
+	_mark("battery-full-confirmed")
+	if not await _take_and_restore_battery():
+		return false
+	if not await _wait(_battery_at_repeater, "client sees battery at the repeater"):
+		return false
+	return await _wait(func(): return _flag("battery-late-confirmed"), "late join verified")
+
+
+func _contest_battery_as_client() -> bool:
+	if not await _wait(
+		func(): return _flag("battery-ready") and _yard._battery_synced,
+		"battery initial snapshot",
+		false,
+		13000,
+	):
+		return false
+	_local.global_position = _yard.battery.global_position + Vector3(0.8, -0.12, -0.38)
+	await _settle_position()
+	_mark("battery-contender")
+	var revision := _yard._battery_revision
+	if not await _wait(func(): return _flag("battery-go"), "host and client contend"):
+		return false
+	_yard._request_battery.rpc_id(1, true, revision)
+	_mark("battery-client-attempt")
+	if not await _wait(func(): return _flag("battery-winner") and _yard.battery.holder_peer != 0, "winner replicated"):
+		return false
+	if _yard._holds_battery(_peer):
+		if not await _leave_on_apron(BATTERY, Vector3(10.4, 0.12, 146.6)):
+			return false
+		_mark("battery-released")
+	else:
+		if not await _wait(
+			func(): return _yard._notice == Yard.MESSAGES[Yard.Result.STALE], "duplicate request refused"
+		):
+			return false
+		_mark("battery-client-refused")
+	return true
+
+
+func _take_and_restore_battery() -> bool:
+	if not await _wait(
+		func(): return _flag("battery-stowed") and _slots_are([BATTERY, RESERVE]), "battery arrived in slot 1"
+	):
+		return false
+	if not await _take(0, BATTERY):
+		return false
+	_mark("battery-withdrawn")
+	if not await _wait(func(): return _flag("battery-remote-holder-verified"), "host saw remote holder"):
+		return false
+	if not await _stow(0, BATTERY):
+		return false
+	_mark("battery-restowed")
+	return true
+
+
+func _battery_at_repeater() -> bool:
+	return (
+		_flag("battery-arrived")
+		and _seats.vehicle.global_position.z > 159.5
+		and _slots_are([BATTERY, RESERVE])
+		and _volumes_intact()
+		and _cargo_attached()
+	)
+
+
+func _battery_late() -> bool:
+	if not await _wait(_battery_at_repeater, "late snapshot matches the delivered battery and original reserve"):
+		return false
+	_mark("battery-late-confirmed")
+	print("SMOKE late join sees one battery in slot 1 and the reserve can in slot 2")
+	return true
+
+
+func _leave_on_apron(id: StringName, point: Vector3) -> bool:
+	_local.global_position = point
+	await _settle_position()
+	await _key(KEY_X)
+	var piece := _piece(id)
+	return await _wait(
+		func():
+			return (
+				piece.location == Yard.Carryable.Location.GROUND
+				and piece.collision_layer == 4
+				and piece.global_position.distance_to(point) < 1.6
+			),
+		"cargo can be left and retrieved from the apron",
+	)
+
+
 func _park_in_garage() -> bool:
 	return await _wait(_seats.is_parked, "wagon parked in the garage")
 
@@ -385,6 +625,8 @@ func _stow(slot: int, id: StringName) -> bool:
 	_at_trunk(slot)
 	await _settle_position()
 	if not _check(_yard._nearest_cargo_slot(_local, true) == slot, "the expected space is selected for loading"):
+		return false
+	if multiplayer.is_server() and not await _wait(_seats.is_parked, "parked at loading"):
 		return false
 	await _key(KEY_H)
 	return await _wait(func(): return _yard._trunk_item(slot) == _piece(id), "H loads " + id)
@@ -471,8 +713,8 @@ func _flag(file: String) -> bool:
 	return FileAccess.file_exists(_control.path_join(file))
 
 
-func _wait(predicate: Callable, detail: String, after_display := false) -> bool:
-	var deadline := Time.get_ticks_msec() + 6500
+func _wait(predicate: Callable, detail: String, after_display := false, timeout_ms := 6500) -> bool:
+	var deadline := Time.get_ticks_msec() + timeout_ms
 	while not predicate.call():
 		if Time.get_ticks_msec() >= deadline:
 			print(

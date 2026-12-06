@@ -28,6 +28,8 @@ enum Result {
 	REPEATER_PARKING,
 	REPEATER_GROUP,
 	REPEATER_COMPLETE,
+	BATTERY_TAKEN,
+	BATTERY_DROPPED,
 }
 
 const Carryable := preload("res://scripts/vehicles/yard_carryable.gd")
@@ -40,7 +42,7 @@ const MAX_REQUESTS_PER_PEER := 4
 const MESSAGES := {
 	Result.OK: "Ação concluída.",
 	Result.HOST_ONLY: "Aguardando confirmação do host.",
-	Result.ON_FOOT: "Desembarque para manusear a roda.",
+	Result.ON_FOOT: "Desembarque para manusear o item.",
 	Result.MOVING: "Espere o carro parar.",
 	Result.UNKNOWN_PART: "Nenhuma roda disponível.",
 	Result.OUT_OF_REACH: "Aproxime-se do objeto ou do encaixe.",
@@ -64,6 +66,8 @@ const MESSAGES := {
 	Result.REPEATER_PARKING: "Pare a perua no pátio depois do pórtico.",
 	Result.REPEATER_GROUP: "Aguarde o grupo no pátio para acionar o repetidor.",
 	Result.REPEATER_COMPLETE: "O repetidor já foi acionado.",
+	Result.BATTERY_TAKEN: "Bateria na mão.",
+	Result.BATTERY_DROPPED: "Bateria deixada no chão.",
 }
 
 @export var seats: VehicleSeats

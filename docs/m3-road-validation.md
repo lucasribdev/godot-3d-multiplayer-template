@@ -11,8 +11,8 @@
 ## Porta-malas
 
 A pé, aproxime-se da traseira da perua parada. A tampa abre e indica a carga
-dos espaços **1** e **2**. Cada espaço aceita uma roda Asfalto, uma Todo
-Terreno ou um galão. Use H para guardar o item da mão no espaço livre mais
+dos espaços **1** e **2**. Cada espaço aceita uma roda Asfalto ou Todo
+Terreno, um galão ou a bateria reserva. Use H para guardar o item da mão no espaço livre mais
 próximo. Se os dois estiverem ocupados, o item fica na mão. Para retirar,
 libere a mão, aproxime-se do lado do espaço desejado e confirme que o aviso
 mostra o número correto antes de usar H.
@@ -28,6 +28,25 @@ cliente guardam e retiram itens de lados diferentes, disputam o último espaço
 e verificam que quem perdeu ainda tem o galão original. Um cliente tardio
 confere a mesma carga depois do movimento e da recuperação.
 
+
+## Bateria reserva
+
+Antes de escolher a carga no posto, leia o quadro **BATERIA RESERVA** junto
+à entrada da vaga. A pé, R mostra a pista por escrito. Os dois ramais passam
+pela saída para a **Casa de manutenção** depois da junção. O desvio curto e
+o pátio estão indicados no mapa de papel. A bateria está no piso, em frente
+à casa. Use R para pegar, X para soltar e H para guardar atrás da perua parada.
+
+Com dois espaços ocupados, H recusa a bateria e ela fica na mão. Solte-a com
+X no pátio plano. Retire uma das cargas com H, deixe-a no piso e volte
+para pegar e guardar a bateria. Pode retornar para recuperar o item deixado.
+O mesmo ID segue no porta-malas até o pátio do repetidor. A conclusão pelo
+rádio continua disponível nas condições atuais.
+
+A prova solo dirige por ambos os ramais até o recuo da casa, testa a lotação
+com dois galões e leva a bateria em espaços diferentes até o repetidor.
+A prova ENet disputa a bateria, verifica lotação e reaproveitamento do item
+deixado, troca o portador e confere a mesma carga em uma entrada tardia.
 
 ## Medidas e pontos de integração
 
@@ -49,6 +68,7 @@ Use coordenadas locais de `Environment/RoadTrip`, com Y para cima e Z positivo s
 | Bocal funcional | `Environment/Vehicle/FuelFiller`, posição local (−0,88, 0,43, −0,98) no chassi atual. Alcance de 2 m. A bomba antiga é um obstáculo fixo do cenário. |
 | Bifurcação e convergência | `Anchors/Fork` em Z = 66 m e `Anchors/Merge` em Z = 144 m. Asfalto com 8 m de largura e 96,3 m pelo eixo. Barro com 6,8 m de largura e 81,6 m pelo eixo, com ganho de 3 m de altura. |
 | `Anchors/DirtTurnaround` | (−15,5; 0,035; 79,5). Recuo antes da subida, com 11,2 × 11 m de piso plano. |
+| `Anchors/MaintenanceParking` | (5,7; 0,56; 152,3), área plana conectada à saída dos dois ramais. Bateria no piso em (12; 0,15; 151,25). |
 | `Anchors/Finish` | (0; 0; 159,5). O pátio pavimentado tem 24 × 30 m. A zona de estacionamento vai até 11 m depois do pórtico e até 4,8 m para cada lado. |
 | `Anchors/Repeater` | (−7,2; 0; 170), no armário com mastro ao fundo do pátio, ao lado da caixa-d’água azul. O painel fica na face dianteira do armário. A zona a pé inclui a passagem oeste até o painel. |
 | `Station/RemovedWheelArea` | (13,65, 0, 56,9). Faixas pintadas para deixar as rodas removidas com X. As quatro Todo Terreno ficam na fileira em Z = 58,95 m, fora da vaga. |
