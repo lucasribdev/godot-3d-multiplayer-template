@@ -177,13 +177,13 @@ func _check_trunk_cycle(yard: Yard, wheel: Yard.Wheel) -> bool:
 	_player.global_position = _seats.vehicle.to_global(Vector3(0.3, -0.36, -2.45))
 	await _press(KEY_H)
 	if not _check(
-		yard._trunk_wheel() == wheel and wheel.holder_peer == 0 and wheel.collision_layer == 0,
+		yard._trunk_item(0) == wheel and wheel.holder_peer == 0 and wheel.collision_layer == 0,
 		"trunk has the original wheel in a non-colliding slot",
 	):
 		return false
 	await _press(KEY_H)
 	return _check(
-		yard._trunk_wheel() == null and yard._held(1) == wheel,
+		yard._trunk_item(0) == null and yard._held(1) == wheel,
 		"the same wheel returns to the hand before installation",
 	)
 

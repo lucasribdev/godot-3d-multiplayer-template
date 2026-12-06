@@ -20,16 +20,21 @@ var completed: bool:
 var _trip_start_msec := -1
 var _result: Dictionary = {}
 var _trunk_near := false
+var _cargo: Dictionary[StringName, Carryable] = {}
 
 @onready var _trunk_access: Marker3D = seats.vehicle.get_node("TrunkAccess")
-@onready var _trunk_can_slot: Marker3D = seats.vehicle.get_node("TrunkCan")
-@onready var _trunk_wheel_slot: Marker3D = seats.vehicle.get_node("TrunkWheel")
+@onready var _cargo_slots: Array[Marker3D] = [
+	seats.vehicle.get_node("CargoSlot1"),
+	seats.vehicle.get_node("CargoSlot2"),
+]
 @onready var _trunk_hinge: Node3D = seats.vehicle.get_node("TrunkHinge")
 @onready var _trunk_slots: Label3D = seats.vehicle.get_node("TrunkSlots")
 
 
 func _ready() -> void:
 	super()
+	for piece: Carryable in _parts.values() + _cans.values():
+		_cargo[piece.piece_id] = piece
 	seats.driver_hands_occupied = _hand_full
 	var hatch := seats.vehicle.get_node("Wagon").find_child("Porta-malas", true, false) as Node3D
 	if hatch != null:
@@ -102,7 +107,7 @@ func _collect_map(peer: int) -> void:
 func _nearest_interactable(actor: Character) -> Carryable:
 	var target: Carryable
 	var closest_distance := INF
-	for piece: Carryable in [can] + _parts.values():
+	for piece: Carryable in _cargo.values():
 		if piece.location == Carryable.Location.HAND or piece.location == Carryable.Location.STOWED:
 			continue
 		var point := (
@@ -119,8 +124,8 @@ func _nearest_interactable(actor: Character) -> Carryable:
 
 func _interact_with_nearest(actor: Character) -> void:
 	var target := _nearest_interactable(actor)
-	if target == can:
-		_submit_can_action(CanAction.PICK_UP)
+	if target is FuelCan:
+		_submit_can_action(CanAction.PICK_UP, target)
 	elif target != null:
 		var wheel := target as Wheel
 		var action := Action.REMOVE if wheel.location == Carryable.Location.INSTALLED else Action.PICK_UP
@@ -169,10 +174,11 @@ func _update_interaction_hint() -> void:
 		if slot_index >= 0 and _installed(slot_index) == null and wheel.fit == SLOT_FIT:
 			controls_hint = "R · Instalar roda %s em R%d    %s" % [wheel.variant_name, slot_index + 1, controls_hint]
 	elif _holds_can(peer):
-		controls_hint = "X · Soltar galão"
+		var held_can := _held_can(peer)
+		controls_hint = "X · Soltar " + held_can.cargo_name.to_lower()
 		var tank := seats.vehicle.fuel_tank
 		if (
-			can.level_liters > 0.0
+			held_can.level_liters > 0.0
 			and tank.level_liters < tank.capacity_liters
 			and _parked_for_hint()
 			and _in_reach(actor, filler.global_position)
@@ -180,8 +186,8 @@ func _update_interaction_hint() -> void:
 			controls_hint = "R · Abastecer    " + controls_hint
 	else:
 		var target := _nearest_interactable(actor)
-		if target == can:
-			controls_hint = "R · Pegar galão"
+		if target is FuelCan:
+			controls_hint = "R · Pegar " + (target as FuelCan).cargo_name.to_lower()
 		elif target is Wheel and _parked_for_hint():
 			var action := "Remover" if target.location == Carryable.Location.INSTALLED else "Pegar"
 			controls_hint = "R · %s roda %s" % [action, target.variant_name]
@@ -193,26 +199,29 @@ func _trunk_in_reach(actor: Character) -> bool:
 	return seats.vehicle.to_local(actor.global_position).z <= -1.58 and _in_reach(actor, _trunk_access.global_position)
 
 
-func _trunk_wheel() -> Wheel:
-	for piece: Wheel in _parts.values():
-		if piece.location == Carryable.Location.STOWED:
+func _trunk_item(slot_index: int) -> Carryable:
+	for piece: Carryable in _cargo.values():
+		if piece.location == Carryable.Location.STOWED and piece.stored_slot == slot_index:
 			return piece
 	return null
 
 
-func _trunk_target(actor: Character) -> Carryable:
-	var peer := actor.get_multiplayer_authority()
-	if _holds_can(peer):
-		return can
-	var held := _held(peer)
-	if held != null:
-		return held
-	var stored := _trunk_wheel()
-	if can.location != Carryable.Location.STOWED:
-		return stored
-	if stored == null or seats.vehicle.to_local(actor.global_position).x < 0.0:
-		return can
-	return stored
+func _cargo_in_hand(peer: int) -> Carryable:
+	var wheel: Carryable = _held(peer)
+	return wheel if wheel != null else _held_can(peer)
+
+
+func _nearest_cargo_slot(actor: Character, stow: bool) -> int:
+	var nearest := -1
+	var best := INF
+	for index in _cargo_slots.size():
+		if (_trunk_item(index) == null) != stow:
+			continue
+		var distance := actor.global_position.distance_squared_to(_cargo_slots[index].global_position)
+		if distance < best:
+			nearest = index
+			best = distance
+	return nearest
 
 
 func _use_trunk(actor: Character) -> void:
@@ -225,31 +234,35 @@ func _use_trunk(actor: Character) -> void:
 	if not fuel_state_ready() or not (multiplayer.is_server() or _has_snapshot):
 		_receive_result(Result.HOST_ONLY)
 		return
-	var piece := _trunk_target(actor)
-	if piece == null:
-		_receive_result(Result.TRUNK_EMPTY)
+	var peer := actor.get_multiplayer_authority()
+	var piece := _cargo_in_hand(peer)
+	var stow := piece != null
+	var index := _nearest_cargo_slot(actor, stow)
+	if index < 0:
+		_receive_result(Result.TRUNK_FULL if stow else Result.TRUNK_EMPTY)
 		return
-	var stow := _hand_full(actor.get_multiplayer_authority())
+	if not stow:
+		piece = _trunk_item(index)
 	var expected := _trunk_version(piece)
 	if multiplayer.is_server():
-		_enqueue_trunk(actor.get_multiplayer_authority(), piece.piece_id, stow, expected)
+		_enqueue_trunk(peer, piece.piece_id, stow, expected, index)
 	else:
-		_request_trunk.rpc_id(1, piece.piece_id, stow, expected)
+		_request_trunk.rpc_id(1, piece.piece_id, stow, expected, index)
 
 
 func _trunk_version(piece: Carryable) -> int:
-	return _can_revision if piece == can else _part_versions[piece.piece_id]
+	return _can_version(piece as FuelCan) if piece is FuelCan else _part_versions[piece.piece_id]
 
 
 @rpc("any_peer", "reliable")
-func _request_trunk(id: StringName, stow: bool, expected: int) -> void:
+func _request_trunk(id: StringName, stow: bool, expected: int, slot_index: int) -> void:
 	if multiplayer.is_server():
-		_enqueue_trunk(multiplayer.get_remote_sender_id(), id, stow, expected)
+		_enqueue_trunk(multiplayer.get_remote_sender_id(), id, stow, expected, slot_index)
 
 
-func _enqueue_trunk(peer: int, id: StringName, stow: bool, expected: int) -> void:
-	if peer > 0 and expected >= 0 and (id == can.piece_id or _parts.has(id)):
-		_queue_request({"peer": peer, "id": id, "stow": stow, "expected": expected})
+func _enqueue_trunk(peer: int, id: StringName, stow: bool, expected: int, slot_index: int) -> void:
+	if peer > 0 and expected >= 0 and slot_index >= 0 and slot_index < _cargo_slots.size() and _cargo.has(id):
+		_queue_request({"peer": peer, "id": id, "stow": stow, "expected": expected, "cargo_slot": slot_index})
 
 
 func _handle_request(request: Dictionary) -> void:
@@ -266,33 +279,32 @@ func _handle_request(request: Dictionary) -> void:
 	var actor := _actor(peer)
 	if not is_instance_valid(actor) or actor.get_multiplayer_authority() != peer:
 		return
-	var piece: Carryable = can if request.id == can.piece_id else _parts[request.id]
+	var piece := _cargo[request.id]
 	var result := Result.TRUNK_CHANGED
 	if request.expected == _trunk_version(piece):
-		result = _move_trunk_piece(actor, piece, request.stow)
+		result = _move_trunk_piece(actor, piece, request.stow, request.cargo_slot)
 	if peer == 1:
 		_receive_result(result)
 	elif peer in multiplayer.get_peers():
 		_receive_result.rpc_id(peer, result)
 
 
-func _move_trunk_piece(actor: Character, piece: Carryable, stow: bool) -> Result:
-	var allowed := _check_trunk_request(actor, piece, stow)
+func _move_trunk_piece(actor: Character, piece: Carryable, stow: bool, slot_index: int) -> Result:
+	var allowed := _check_trunk_request(actor, piece, stow, slot_index)
 	if allowed != Result.OK:
 		return allowed
 	if stow:
-		var slot := _trunk_can_slot if piece == can else _trunk_wheel_slot
-		piece.place(Carryable.Location.STOWED, slot.global_transform)
+		piece.stow(slot_index, _cargo_pose(piece, slot_index))
 	else:
 		piece.place(Carryable.Location.HAND, _grip_pose(actor), actor.get_multiplayer_authority())
-	if piece == can:
-		_publish_can_change()
+	if piece is FuelCan:
+		_publish_can_change(piece)
 	else:
 		_publish_change(piece as Wheel)
 	return Result.TRUNK_STORED if stow else Result.TRUNK_TAKEN
 
 
-func _check_trunk_request(actor: Character, piece: Carryable, stow: bool) -> Result:
+func _check_trunk_request(actor: Character, piece: Carryable, stow: bool, slot_index: int) -> Result:
 	var allowed := _check_actor(actor)
 	if allowed != Result.OK:
 		return Result.TRUNK_ON_FOOT if allowed == Result.ON_FOOT else allowed
@@ -300,13 +312,24 @@ func _check_trunk_request(actor: Character, piece: Carryable, stow: bool) -> Res
 	if not parked or not _trunk_in_reach(actor):
 		return Result.TRUNK_REACH if parked else Result.MOVING
 	var peer := actor.get_multiplayer_authority()
+	var stored := _trunk_item(slot_index)
 	if stow:
-		if piece.location != Carryable.Location.HAND or piece.holder_peer != peer:
+		if piece != _cargo_in_hand(peer):
 			return Result.TRUNK_CHANGED
-		return Result.TRUNK_FULL if piece != can and _trunk_wheel() != null else Result.OK
+		return Result.TRUNK_FULL if stored != null else Result.OK
 	if _hand_full(peer):
 		return Result.HAND_FULL
-	return Result.OK if piece.location == Carryable.Location.STOWED else Result.TRUNK_EMPTY
+	return Result.OK if stored == piece else Result.TRUNK_CHANGED
+
+
+func _cargo_pose(piece: Carryable, slot_index: int) -> Transform3D:
+	var height := piece.ground_extents().y + 0.02
+	return _cargo_slots[slot_index].global_transform * Transform3D(piece.cargo_basis(), Vector3.UP * height)
+
+
+func _cargo_label(slot_index: int) -> String:
+	var piece := _trunk_item(slot_index)
+	return piece.cargo_label() if piece != null else "Livre"
 
 
 func _update_trunk_hint() -> void:
@@ -317,41 +340,29 @@ func _update_trunk_hint() -> void:
 	var actor := _actor(peer)
 	if actor == null or actor.is_in_vehicle or get_parent().is_camera_input_blocked():
 		return
-	var stopped := (
-		seats.is_parked() if multiplayer.is_server() else seats.dashboard_speed_mps() <= VehicleSeats.STOP_SPEED
-	)
-	if not stopped or not _trunk_in_reach(actor):
+	if not _parked_for_hint() or not _trunk_in_reach(actor):
 		return
 	_trunk_near = true
-	var target := _trunk_target(actor)
-	if target == null:
-		return
-	var item := "galão" if target == can else "roda " + (target as Wheel).variant_name
-	var hint := "H · Retirar " + item
-	if _hand_full(peer):
-		hint = (
-			"Porta-malas · Espaço da roda ocupado"
-			if target != can and _trunk_wheel() != null
-			else "H · Guardar " + item
-		)
-	controls_hint = hint if controls_hint.is_empty() else hint + "\n" + controls_hint
+	var piece := _cargo_in_hand(peer)
+	var index := _nearest_cargo_slot(actor, piece != null)
+	var hint := ""
+	if piece != null:
+		hint = "H · Guardar no espaço %d" % (index + 1) if index >= 0 else "Porta-malas cheio · Item na mão"
+	elif index >= 0:
+		hint = "H · Retirar do espaço %d" % (index + 1)
+	if not hint.is_empty():
+		controls_hint = hint if controls_hint.is_empty() else hint + "\n" + controls_hint
 
 
 func _process(delta: float) -> void:
 	super(delta)
-	var stored := _trunk_wheel()
-	if stored != null:
-		stored.global_transform = _trunk_wheel_slot.global_transform
-	var can_stored := can.location == Carryable.Location.STOWED
-	if can_stored:
-		can.global_transform = _trunk_can_slot.global_transform
+	for piece: Carryable in _cargo.values():
+		if piece.location == Carryable.Location.STOWED:
+			piece.global_transform = _cargo_pose(piece, piece.stored_slot)
 	_trunk_hinge.rotation.x = move_toward(_trunk_hinge.rotation.x, -1.45 if _trunk_near else 0.0, delta * 5.0)
 	_trunk_slots.visible = _trunk_near
 	if _trunk_near:
-		_trunk_slots.text = (
-			"Porta-malas\nRoda: %s  ·  Galão: %s"
-			% [stored.variant_name if stored != null else "Livre", "Guardado" if can_stored else "Livre"]
-		)
+		_trunk_slots.text = "Porta-malas\n1 · %s    2 · %s" % [_cargo_label(0), _cargo_label(1)]
 
 
 func _in_reach(actor: Character, point: Vector3) -> bool:
@@ -363,8 +374,8 @@ func _in_reach(actor: Character, point: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-func _refuel(actor: Character) -> CanResult:
-	var result := super(actor)
+func _refuel(actor: Character, item: FuelCan) -> CanResult:
+	var result := super(actor, item)
 	if result == CanResult.OK and not refueled:
 		_publish_journey(true, {})
 	return result

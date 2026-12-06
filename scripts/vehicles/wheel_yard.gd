@@ -52,7 +52,7 @@ const MESSAGES := {
 	Result.STALE: "A roda mudou de lugar. Tente novamente.",
 	Result.TRUNK_ON_FOOT: "Desembarque para acessar o porta-malas.",
 	Result.TRUNK_REACH: "Aproxime-se da traseira para acessar o porta-malas.",
-	Result.TRUNK_FULL: "Esse espaço do porta-malas já está ocupado.",
+	Result.TRUNK_FULL: "O espaço do porta-malas está ocupado. O item ficou na mão.",
 	Result.TRUNK_EMPTY: "Não há objeto para retirar do porta-malas.",
 	Result.TRUNK_CHANGED: "O porta-malas mudou. Tente novamente.",
 	Result.TRUNK_STORED: "Objeto guardado no porta-malas.",
@@ -479,6 +479,7 @@ func _snapshot() -> Array[Dictionary]:
 					"location": piece.location,
 					"holder": piece.holder_peer,
 					"slot": piece.installed_slot,
+					"stored_slot": piece.stored_slot,
 					"pose": ground_pose,
 					"version": _part_versions[piece.piece_id],
 				}
@@ -505,6 +506,8 @@ func _receive_snapshot(version: int, records: Array[Dictionary]) -> void:
 		var pose: Transform3D = record.pose if record.location == Wheel.Location.GROUND else piece.global_transform
 		if record.location == Wheel.Location.INSTALLED:
 			piece.mount(record.slot, _sockets[record.slot].global_transform)
+		elif record.location == Wheel.Location.STOWED:
+			piece.stow(record.stored_slot, pose)
 		else:
 			piece.place(record.location, pose, record.holder)
 		_part_versions[piece.piece_id] = record.version

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/headless/road_trip_trunk.gd" id="1_trunk"]
+
+[node name="RoadTripTrunkTest" type="Node"]
+script = ExtResource("1_trunk")

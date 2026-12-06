@@ -122,8 +122,9 @@ func _update_passenger_status(seat: int, peer: int) -> void:
 	)
 	if not _yard.seats.vehicle.required_wheel_installed:
 		_vehicle.text += "\nRoda faltando"
-	if _yard.can.holder_peer == peer:
-		_vehicle.text += "\nGalão na mão  %s L" % FuelHUD.format_liters(_yard.can.level_liters)
+	var held_can := _yard._held_can(peer)
+	if held_can != null:
+		_vehicle.text += "\n%s na mão  %s L" % [held_can.cargo_name, FuelHUD.format_liters(held_can.level_liters)]
 
 
 func _seat_actions(player: Character, seat: int) -> String:

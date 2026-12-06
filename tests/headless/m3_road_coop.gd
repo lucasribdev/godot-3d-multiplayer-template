@@ -308,14 +308,14 @@ func _service_station_as_host() -> bool:
 
 
 func _contest_can_as_host() -> bool:
-	var revision := _yard._can_revision
+	var revision := _yard._can_version(_yard.can)
 	_mark("can-contest")
 	_yard._submit_can_action(Yard.CanAction.PICK_UP)
 	if not await _wait(func(): return _yard.can.holder_peer > 0 and _flag("can-requested"), "two can pickup requests"):
 		return false
 	if not await _wait(func(): return _flag("can-observed"), "client saw a single can holder"):
 		return false
-	if not _check(_yard._can_revision == revision + 1, "exactly one successful can pickup"):
+	if not _check(_yard._can_version(_yard.can) == revision + 1, "exactly one successful can pickup"):
 		return false
 	if _yard.can.holder_peer == 1:
 		_press_interaction(KEY_X)
