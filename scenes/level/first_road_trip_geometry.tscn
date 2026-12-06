@@ -449,6 +449,14 @@ size = Vector3(0.062, 0.09, 0.217)
 material = SubResource("Material_WheelBayPaint")
 size = Vector3(0.76, 0.003, 0.064)
 
+[sub_resource type="BoxMesh" id="Mesh_StationWheelSpot"]
+material = SubResource("Material_WheelBayPaint")
+size = Vector3(0.95, 0.008, 0.74)
+
+[sub_resource type="BoxMesh" id="Mesh_StationDropLine"]
+material = SubResource("Material_WheelBayPaint")
+size = Vector3(4.6, 0.008, 0.065)
+
 [sub_resource type="BoxMesh" id="Mesh_StationBayStop"]
 material = SubResource("Material_GaragePlaster")
 size = Vector3(4.54, 0.003, 0.1)
@@ -882,12 +890,53 @@ position = Vector3(-0.385, 0.30, 0)
 mesh = SubResource("Mesh_PumpDisplay")
 
 [node name="WheelRackLabel" type="Label3D" parent="Station"]
-position = Vector3(10, 1.30, 59.1)
+position = Vector3(10.75, 1.30, 58.95)
 billboard = 1
 outline_size = 9
 font_size = 32
 pixel_size = 0.01
-text = "RODAS · ADERENTE / LISA"
+text = "RODAS · TODO TERRENO"
+
+[node name="WheelSpot1" type="MeshInstance3D" parent="Station"]
+position = Vector3(8.5, 0.036, 58.95)
+cast_shadow = 0
+mesh = SubResource("Mesh_StationWheelSpot")
+
+[node name="WheelSpot2" type="MeshInstance3D" parent="Station"]
+position = Vector3(10, 0.036, 58.95)
+cast_shadow = 0
+mesh = SubResource("Mesh_StationWheelSpot")
+
+[node name="WheelSpot3" type="MeshInstance3D" parent="Station"]
+position = Vector3(11.5, 0.036, 58.95)
+cast_shadow = 0
+mesh = SubResource("Mesh_StationWheelSpot")
+
+[node name="WheelSpot4" type="MeshInstance3D" parent="Station"]
+position = Vector3(13, 0.036, 58.95)
+cast_shadow = 0
+mesh = SubResource("Mesh_StationWheelSpot")
+
+[node name="RemovedWheelArea" type="Marker3D" parent="Station"]
+position = Vector3(13.65, 0, 56.9)
+
+[node name="SouthLine" type="MeshInstance3D" parent="Station/RemovedWheelArea"]
+position = Vector3(0, 0.036, -1.05)
+cast_shadow = 0
+mesh = SubResource("Mesh_StationDropLine")
+
+[node name="NorthLine" type="MeshInstance3D" parent="Station/RemovedWheelArea"]
+position = Vector3(0, 0.036, 1.05)
+cast_shadow = 0
+mesh = SubResource("Mesh_StationDropLine")
+
+[node name="Label" type="Label3D" parent="Station/RemovedWheelArea"]
+position = Vector3(0, 1.15, 0)
+billboard = 1
+outline_size = 9
+font_size = 28
+pixel_size = 0.009
+text = "RODAS RETIRADAS · X"
 
 [node name="ParkingWest" type="MeshInstance3D" parent="Station"]
 position = Vector3(4.05, 0.039, 53.8)

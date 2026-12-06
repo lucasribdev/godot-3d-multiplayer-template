@@ -161,13 +161,21 @@ position = Vector3(3, 0.43, -1.5)
 piece_id = &"roadtrip_rear_left"
 initial_slot = 3
 
-[node name="SpareGrip" parent="WheelYard/Parts" instance=ExtResource("6_terrain")]
-position = Vector3(9.0, 0.43, 59.0)
-piece_id = &"roadtrip_grip_spare"
+[node name="StationTerrainWheel1" parent="WheelYard/Parts" instance=ExtResource("6_terrain")]
+position = Vector3(8.5, 0.43, 58.95)
+piece_id = &"roadtrip_station_terrain_1"
 
-[node name="SpareSlick" parent="WheelYard/Parts" instance=ExtResource("5_modular")]
-position = Vector3(11.0, 0.43, 59.0)
-piece_id = &"roadtrip_slick"
+[node name="StationTerrainWheel2" parent="WheelYard/Parts" instance=ExtResource("6_terrain")]
+position = Vector3(10, 0.43, 58.95)
+piece_id = &"roadtrip_station_terrain_2"
+
+[node name="StationTerrainWheel3" parent="WheelYard/Parts" instance=ExtResource("6_terrain")]
+position = Vector3(11.5, 0.43, 58.95)
+piece_id = &"roadtrip_station_terrain_3"
+
+[node name="StationTerrainWheel4" parent="WheelYard/Parts" instance=ExtResource("6_terrain")]
+position = Vector3(13, 0.43, 58.95)
+piece_id = &"roadtrip_station_terrain_4"
 
 [node name="FuelCan" parent="WheelYard"]
 position = Vector3(8.9, 0.18, 55.7)
