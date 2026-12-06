@@ -7,6 +7,7 @@ const SerraTerrain := preload("res://scripts/level/serra_terrain.gd")
 @export var additional_slot_labels: Array[Label3D] = []
 
 @export var finish_marker: Marker3D
+@export var repeater_panel: Marker3D
 @export var workshop_map: MeshInstance3D
 
 var map_collected := false
@@ -43,6 +44,11 @@ func _perform_key(actor: Character, key: Key) -> void:
 	var peer := actor.get_multiplayer_authority()
 	if key == KEY_H:
 		_use_trunk(actor)
+	elif key == KEY_R and not completed and _in_reach(actor, repeater_panel.global_position):
+		if multiplayer.is_server():
+			_queue_request({"peer": peer, "repeater": true})
+		else:
+			_request_repeater.rpc_id(1)
 	elif key == KEY_R and _map_in_reach(actor):
 		if multiplayer.is_server():
 			_queue_request({"peer": peer, "map": true})
@@ -148,6 +154,9 @@ func _update_interaction_hint() -> void:
 	var level := get_parent()
 	if actor == null or actor.is_in_vehicle or level.is_camera_input_blocked() or level.main_menu.is_menu_visible():
 		return
+	if not completed and _in_reach(actor, repeater_panel.global_position):
+		controls_hint = "R · Acionar repetidor"
+		return
 	if _map_in_reach(actor):
 		controls_hint = "R · Pegar mapa"
 		return
@@ -244,6 +253,9 @@ func _enqueue_trunk(peer: int, id: StringName, stow: bool, expected: int) -> voi
 
 
 func _handle_request(request: Dictionary) -> void:
+	if request.has("repeater"):
+		_handle_repeater_request(request.peer)
+		return
 	if request.has("map"):
 		_collect_map(request.peer)
 		return
@@ -436,14 +448,23 @@ func _physics_process(delta: float) -> void:
 		return
 	if _trip_start_msec < 0:
 		_trip_start_msec = Time.get_ticks_msec()
-	var parked_at_finish := (
-		refueled
-		and seats.vehicle.required_wheel_installed
-		and seats.occupant(VehicleSeats.DRIVER) != 0
-		and seats.is_parked()
-		and _in_finish_zone(seats.vehicle.global_position)
-	)
-	if parked_at_finish and _group_at_finish():
+	var waiting := _ready_at_finish() and not _group_at_finish()
+	if waiting_for_group != waiting:
+		_publish_journey(refueled, {}, waiting)
+
+
+@rpc("any_peer", "reliable")
+func _request_repeater() -> void:
+	if multiplayer.is_server():
+		_queue_request({"peer": multiplayer.get_remote_sender_id(), "repeater": true})
+
+
+func _handle_repeater_request(peer: int) -> void:
+	var actor := _actor(peer)
+	if not is_instance_valid(actor) or actor.get_multiplayer_authority() != peer:
+		return
+	var result := _check_repeater(actor)
+	if result == Result.OK:
 		_publish_journey(
 			true,
 			{
@@ -452,8 +473,33 @@ func _physics_process(delta: float) -> void:
 				"wheel": wheel_setup_text(),
 			},
 		)
-	elif waiting_for_group != parked_at_finish:
-		_publish_journey(refueled, {}, parked_at_finish)
+	elif peer == 1:
+		_receive_result(result)
+	elif peer in multiplayer.get_peers():
+		_receive_result.rpc_id(peer, result)
+
+
+func _check_repeater(actor: Character) -> Result:
+	if completed:
+		return Result.REPEATER_COMPLETE
+	if _check_actor(actor) != Result.OK:
+		return Result.REPEATER_ON_FOOT
+	if not _walker_in_finish_zone(actor.global_position) or not _in_reach(actor, repeater_panel.global_position):
+		return Result.REPEATER_REACH
+	if not refueled or not seats.vehicle.required_wheel_installed:
+		return Result.REPEATER_PREPARATION
+	if not _ready_at_finish():
+		return Result.REPEATER_PARKING
+	return Result.OK if _group_at_finish() else Result.REPEATER_GROUP
+
+
+func _ready_at_finish() -> bool:
+	return (
+		refueled
+		and seats.vehicle.required_wheel_installed
+		and seats.is_parked()
+		and _in_finish_zone(seats.vehicle.global_position)
+	)
 
 
 func _in_finish_zone(point: Vector3) -> bool:
@@ -461,12 +507,31 @@ func _in_finish_zone(point: Vector3) -> bool:
 	return absf(offset.x) <= 4.8 and offset.y >= 0.0 and offset.y <= 2.0 and offset.z >= 0.0 and offset.z <= 11.0
 
 
+func _walker_in_finish_zone(point: Vector3) -> bool:
+	if _in_finish_zone(point):
+		return true
+	# The footpath toward the panel extends west of the vehicle's parking zone.
+	var offset := finish_marker.to_local(point)
+	return (
+		offset.x >= -8.5
+		and offset.x < -4.8
+		and offset.y >= 0.0
+		and offset.y <= 2.0
+		and offset.z >= 5.5
+		and offset.z <= 11.0
+	)
+
+
 func _group_at_finish() -> bool:
 	for peer in Network.players:
 		if seats.seat_of(peer) != VehicleSeats.ON_FOOT:
 			continue
 		var actor := _actor(peer)
-		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not _in_finish_zone(actor.global_position):
+		if (
+			not is_instance_valid(actor)
+			or actor.is_queued_for_deletion()
+			or not _walker_in_finish_zone(actor.global_position)
+		):
 			return false
 	return true
 
@@ -477,6 +542,12 @@ func objective_text(show_fuel_amount: bool) -> String:
 		return _format_result(show_fuel_amount)
 	if waiting_for_group:
 		return "Aguardando o grupo\nEmbarque ou venha para a área depois do marco."
+	if _in_finish_zone(car.global_position) and _parked_for_hint() and refueled and car.required_wheel_installed:
+		return (
+			"Desembarque e acione o repetidor no pátio."
+			if show_fuel_amount
+			else "Acione o repetidor perto da caixa-d’água azul."
+		)
 	if car.fuel_tank.level_liters <= 0.0:
 		return "Tanque vazio. Use o galão se estiver ao alcance ou volte ao menu para recomeçar."
 	if not car.required_wheel_installed:
@@ -485,9 +556,11 @@ func objective_text(show_fuel_amount: bool) -> String:
 			if _installed(slot_index) == null:
 				missing.append("R%d" % (slot_index + 1))
 		return "Complete os encaixes da perua. Falta: " + ", ".join(missing) + "."
-	if not refueled:
-		return "Vá ao posto e abasteça a perua."
-	return "Siga pelo asfalto ou pela terra e pare depois do marco."
+	return (
+		"Siga pelo asfalto ou pelo barro e estacione no pátio do repetidor."
+		if refueled
+		else "Vá ao posto e abasteça a perua."
+	)
 
 
 func interaction_notice() -> String:

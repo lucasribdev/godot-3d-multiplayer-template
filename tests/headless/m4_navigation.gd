@@ -3,8 +3,8 @@ extends Node
 const ROAD_TRIP := preload("res://scenes/level/first_road_trip.tscn")
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const RADIO_TEXT := (
-	"Se alguém estiver ouvindo, abasteçam no posto velho. Eu tô transmitindo perto da caixa-d’água azul. "
-	+ "Vou repetir a mensagem quando o gerador voltar."
+	"Se alguém estiver ouvindo, abasteçam no posto velho. Procurem a caixa-d’água azul e sigam até o repetidor da serra. "
+	+ "Quando chegarem, liguem o rádio de lá."
 )
 
 var _player: Character
@@ -72,7 +72,15 @@ func _garage_navigation() -> bool:
 		"garage radio played the approved Portuguese message with its caption",
 	):
 		return false
-	if not await _pick_up_map():
+	var remaining: float = _navigation._caption_remaining
+	await _press(KEY_N)
+	if (
+		not _check(
+			_navigation._caption.text == RADIO_TEXT and _navigation._caption_remaining > remaining,
+			"N restarts the same garage hint and caption",
+		)
+		or not await _pick_up_map()
+	):
 		return false
 	await _press(KEY_M)
 	if (
