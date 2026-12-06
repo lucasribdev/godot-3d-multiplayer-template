@@ -20,6 +20,14 @@ func mount(slot_index: int, pose: Transform3D) -> void:
 	installed_slot = slot_index
 
 
+func cargo_basis() -> Basis:
+	return Basis(Vector3.UP, PI * 0.5)
+
+
+func cargo_label() -> String:
+	return variant_name
+
+
 func ground_extents() -> Vector2:
 	var tire := carry_shape.shape as CylinderShape3D
 	return Vector2(Vector2(tire.radius, tire.height * 0.5).length(), tire.radius)

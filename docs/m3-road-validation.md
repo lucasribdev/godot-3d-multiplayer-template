@@ -10,12 +10,24 @@
 
 ## Porta-malas
 
-A pé, aproxime-se da traseira da perua parada. A tampa abre e os dois espaços
-indicam a ocupação. Use H para guardar a roda ou o galão da mão. Com a mão
-livre, use H para retirar o objeto. Se os dois espaços estiverem ocupados,
-aproxime-se do lado do objeto desejado. R continua servindo para os encaixes das
-rodas e para abastecer no bocal. Enquanto estiver com roda ou galão na
-mão, o acesso ao banco do condutor e a troca para esse banco ficam indisponíveis.
+A pé, aproxime-se da traseira da perua parada. A tampa abre e indica a carga
+dos espaços **1** e **2**. Cada espaço aceita uma roda Asfalto, uma Todo
+Terreno ou um galão. Use H para guardar o item da mão no espaço livre mais
+próximo. Se os dois estiverem ocupados, o item fica na mão. Para retirar,
+libere a mão, aproxime-se do lado do espaço desejado e confirme que o aviso
+mostra o número correto antes de usar H.
+
+O posto fornece 0,80 L ao todo, divididos entre o galão principal de 0,76 L e
+o reserva de 0,04 L, sinalizado do outro lado da bomba. Use R com o galão
+desejado na mão junto ao bocal. A roda ou o galão na mão impedem a entrada
+e a troca para o banco do condutor. Itens no porta-malas acompanham a perua
+inclusive se ela retornar à garagem após uma recuperação.
+
+O validador cobre as quatro combinações em solo e em ENet. Em coop, host e
+cliente guardam e retiram itens de lados diferentes, disputam o último espaço
+e verificam que quem perdeu ainda tem o galão original. Um cliente tardio
+confere a mesma carga depois do movimento e da recuperação.
+
 
 ## Medidas e pontos de integração
 
@@ -131,8 +143,7 @@ e utilidade da orientação ficam para sessões com participantes.
 
 R1 é dianteiro direito, R2 dianteiro esquerdo, R3 traseiro direito e R4
 traseiro esquerdo. Retire e recoloque cada roda com R e confirme que a perua
-só volta a tracionar quando o último encaixe estiver ocupado. O porta-malas
-continua aceitando uma roda fora dos encaixes e um galão.
+só volta a tracionar quando o último encaixe estiver ocupado.
 
 A perua existente foi medida em piso plano, partindo parada com 0,80 L, a 60
 passos de física por segundo. Aplicou-se 80% de acelerador por 82 passos e,

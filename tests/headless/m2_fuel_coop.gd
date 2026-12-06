@@ -86,7 +86,7 @@ func _server_race() -> bool:
 		(
 			_can.holder_peer == _peer(_carrier)
 			and _can.holder_peer > 1
-			and _yard._can_revision == 1
+			and _yard._can_version(_can) == 1
 			and _read("race-alice") == str(_can.holder_peer)
 			and _read("race-bob") == str(_can.holder_peer)
 			and _can.piece_id == &"yard_fuel_can_01"
@@ -102,7 +102,9 @@ func _server_race() -> bool:
 func _server_first_fill() -> bool:
 	if not await _wait(func(): return _yard._installed() != null and _near(_tank(), 0.50), "remote wheel and refill"):
 		return false
-	if not _check(_near(_can.level_liters, 0.16) and _yard._can_revision == 2, "atomic 0.50 L tank and 0.16 L can"):
+	if not _check(
+		_near(_can.level_liters, 0.16) and _yard._can_version(_can) == 2, "atomic 0.50 L tank and 0.16 L can"
+	):
 		return false
 	if not await _wait_flags(["full-alice", "full-bob"], "both original clients saw the paired volumes"):
 		return false
@@ -125,11 +127,11 @@ func _server_replay() -> bool:
 	if not await _wait(_yard.seats.is_parked, "stopped after making room"):
 		return false
 	var balance := _tank()
-	var revision := _yard._can_revision
+	var revision := _yard._can_version(_can)
 	_mark("replay", "%.12f" % balance)
 	if not await _wait_flags(["replay-rejected", _driver + "-replay-seen"], "same B identified after consumption"):
 		return false
-	var unchanged := _near(_tank(), balance) and _near(_can.level_liters, 0.16) and revision == _yard._can_revision
+	var unchanged := _near(_tank(), balance) and _near(_can.level_liters, 0.16) and revision == _yard._can_version(_can)
 	if not _check(unchanged, "late replay changed balances or transaction revision"):
 		return false
 	print("SMOKE replay-after-consumption denied tank=", balance)
@@ -138,7 +140,7 @@ func _server_replay() -> bool:
 
 func _server_west_wall() -> bool:
 	var holder := _can.holder_peer
-	var revision := _yard._can_revision
+	var revision := _yard._can_version(_can)
 	var liters := _can.level_liters
 	var tank := _tank()
 	var point := _arena_point(WEST_WALL_POINT)
@@ -153,7 +155,7 @@ func _server_west_wall() -> bool:
 		(
 			_can.location == Can.Location.HAND
 			and _can.holder_peer == holder
-			and _yard._can_revision == revision
+			and _yard._can_version(_can) == revision
 			and _near(_can.level_liters, liters)
 			and _near(_tank(), tank)
 		),
@@ -207,12 +209,12 @@ func _recover_outside_arena(blocker: StaticBody3D) -> bool:
 		"outside-recovered": Vector3(0.0, -20.0, 0.0),
 	}
 	for marker: String in invalid_points:
-		var revision := _yard._can_revision
+		var revision := _yard._can_version(_can)
 		_can.global_position = _arena_point(invalid_points[marker])
 		await _ticks(2)
 		if (
 			not _check(
-				_yard._can_revision == revision + 1 and _near(_tank(), tank),
+				_yard._can_version(_can) == revision + 1 and _near(_tank(), tank),
 				"one recovery without adding fuel from %s" % marker,
 			)
 			or not _publish_recovered(marker, blocker)
@@ -231,7 +233,7 @@ func _publish_recovered(marker: String, blocker: StaticBody3D) -> bool:
 	)
 	if not _check(valid, "recovery must keep 0.16 L in a reserved, clear destination"):
 		return false
-	_mark(marker, var_to_str([_can.global_transform, _yard._can_revision]))
+	_mark(marker, var_to_str([_can.global_transform, _yard._can_version(_can)]))
 	return true
 
 
@@ -317,7 +319,9 @@ func _carry() -> bool:
 	await _ticks(14)
 	_yard.can_notice = ""
 	# Current state revision deliberately avoids relying on the stale-state guard.
-	_yard._request_can_action.rpc_id(1, Yard.CanAction.REFUEL, original_request, _yard._can_revision)
+	_yard._request_can_action.rpc_id(
+		1, Yard.CanAction.REFUEL, original_request, _yard._can_version(_can), _can.piece_id
+	)
 	var denial := Yard.CAN_MESSAGES[Yard.CanResult.REPLAY] as String
 	if not await _wait(func(): return _yard.can_notice == denial, "late B replay rejected by sequence"):
 		return false
@@ -330,7 +334,7 @@ func _carry() -> bool:
 
 
 func _visit_west_wall() -> bool:
-	var revision := _yard._can_revision
+	var revision := _yard._can_version(_can)
 	var tank := _tank()
 	if not await _wait_flags(["west-wall"], "host opened the west wall check"):
 		return false
@@ -341,7 +345,7 @@ func _visit_west_wall() -> bool:
 		(
 			_can.location == Can.Location.HAND
 			and _can.holder_peer == _peer(_role)
-			and _yard._can_revision == revision
+			and _yard._can_version(_can) == revision
 			and _near(_can.level_liters, 0.16)
 			and _near(_tank(), tank)
 		),
@@ -479,7 +483,12 @@ func _late() -> bool:
 
 func _report_full() -> bool:
 	if not _check(
-		_near(_tank(), 0.50) and _near(_can.level_liters, 0.16) and _can.holder_peer > 1 and _yard._can_revision == 2,
+		(
+			_near(_tank(), 0.50)
+			and _near(_can.level_liters, 0.16)
+			and _can.holder_peer > 1
+			and _yard._can_version(_can) == 2
+		),
 		"paired 0.50/0.16 liters and holder on client",
 	):
 		return false
@@ -496,7 +505,7 @@ func _see_recovery(marker: String) -> bool:
 		func():
 			return (
 				_on_ground()
-				and _yard._can_revision >= state[1]
+				and _yard._can_version(_can) >= state[1]
 				and _can.global_position.distance_to(pose.origin) < 0.01
 				and _near(_can.level_liters, 0.16)
 			),
