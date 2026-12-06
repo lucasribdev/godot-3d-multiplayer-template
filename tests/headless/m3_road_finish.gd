@@ -122,9 +122,13 @@ func _run_client(role: String) -> bool:
 		return await _exchange_positions(false)
 	if role == "bob" and not await _exchange_positions(true):
 		return false
-	if not await _wait(func(): return _yard.completed and not _yard.waiting_for_group, "shared completion"):
+	var driver := role == "alice"
+	if not await _wait(
+		func(): return _yard.completed and not _yard.waiting_for_group and _shows_result(driver),
+		"shared result shows the amount only to the occupant",
+	):
 		return false
-	_mark("driver-result" if role == "alice" else "walker-result")
+	_mark("driver-result" if driver else "walker-result")
 	return await _wait(func(): return _flag("result-confirmed"), "host verified the remaining players")
 
 
@@ -161,6 +165,16 @@ func _board_driver() -> bool:
 func _shows_wait() -> bool:
 	var objective: Label = _level.get_node("Navigation/HUD/Objective/Text/Line")
 	return _yard.waiting_for_group and "Aguardando o grupo" in objective.text and not _yard.completed
+
+
+func _shows_result(has_seat: bool) -> bool:
+	var objective: Label = _level.get_node("Navigation/HUD/Objective/Text/Line")
+	return (
+		objective.is_visible_in_tree()
+		and "Tempo" in objective.text
+		and "Roda" in objective.text
+		and (" L" in objective.text) == has_seat
+	)
 
 
 func _mark(name: String) -> void:

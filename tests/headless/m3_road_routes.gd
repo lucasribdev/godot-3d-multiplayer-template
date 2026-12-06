@@ -393,10 +393,10 @@ func _check_result() -> bool:
 		"arrival records real time, fuel and the mounted wheel",
 	):
 		return false
-	var formatted := _yard._format_result()
+	var formatted := _yard._format_result(true)
 	tank.consume_propulsion(0.25, 1.0)
 	return _check(
-		_yard._result == result and _yard._format_result() == formatted and formatted.contains(result.wheel),
+		_yard._result == result and _yard._format_result(true) == formatted and formatted.contains(result.wheel),
 		"arrival result remains the same after fuel is consumed",
 	)
 

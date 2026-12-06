@@ -63,7 +63,7 @@ theme_override_constants/separation = 4
 layout_mode = 2
 theme_type_variation = &"AccentLabel"
 theme_override_font_sizes/font_size = 16
-text = "PERUA"
+text = "PASSAGEIRO"
 
 [node name="Line" type="Label" parent="HUD/Vehicle/Text"]
 layout_mode = 2
