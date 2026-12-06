@@ -54,7 +54,7 @@ func start_host(nickname: String, skin_color_str: String, dedicated := false):
 	if OS.is_debug_build():
 		_host_packet_timer.start()
 
-	player_info["nick"] = sanitize_nickname(nickname, "Host_" + str(multiplayer.get_unique_id()))
+	player_info["nick"] = sanitize_nickname(nickname, "Anfitrião " + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
 
 	if dedicated:
@@ -78,7 +78,7 @@ func join_game(nickname: String, skin_color_str: String, address := SERVER_ADDRE
 	multiplayer.multiplayer_peer = peer
 	_session_active = true
 
-	player_info["nick"] = sanitize_nickname(nickname, "Player_" + str(multiplayer.get_unique_id()))
+	player_info["nick"] = sanitize_nickname(nickname, "Jogador " + str(multiplayer.get_unique_id()))
 	player_info["skin"] = skin_str_to_e(skin_color_str)
 	_join_stage = JoinStage.CONNECTING
 	_join_timer.start()
@@ -86,14 +86,14 @@ func join_game(nickname: String, skin_color_str: String, address := SERVER_ADDRE
 	if OS.is_debug_build():
 		var remote := peer.get_peer(1)
 		print("Multiplayer: Join endpoint %s, UDP %d." % [remote.get_remote_address(), remote.get_remote_port()])
-	join_progress.emit("Connecting to host…")
+	join_progress.emit("Conectando ao anfitrião…")
 
 
 func _on_connected_ok():
 	_join_stage = JoinStage.REGISTERING
 	_join_timer.start()
 	print("Multiplayer: transport connected, waiting for player registration.")
-	join_progress.emit("Host reached. Joining the game…")
+	join_progress.emit("Conectado. Entrando na partida…")
 	var peer_id = multiplayer.get_unique_id()
 	players[peer_id] = player_info
 	player_connected.emit(peer_id, player_info)
@@ -119,7 +119,7 @@ func _register_player(new_player_info):
 		return
 	if players.has(new_player_id):
 		return
-	var sanitized_info = sanitize_player_info(new_player_info, "Player_" + str(new_player_id))
+	var sanitized_info = sanitize_player_info(new_player_info, "Jogador " + str(new_player_id))
 	players[new_player_id] = sanitized_info
 	print("Multiplayer: host registered player (peer %d)." % new_player_id)
 	player_connected.emit(new_player_id, sanitized_info)
@@ -131,12 +131,12 @@ func _on_player_disconnected(id):
 
 
 func _on_connection_failed():
-	_fail_join("Could not connect to the host.")
+	_fail_join("Não foi possível conectar ao anfitrião.")
 
 
 func _on_server_disconnected():
 	if _join_stage != JoinStage.IDLE:
-		_fail_join("Host disconnected before you could enter.")
+		_fail_join("O anfitrião desconectou antes da sua entrada.")
 		return
 	_finish_session()
 
@@ -180,9 +180,9 @@ func _on_join_timeout() -> void:
 			var received := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
 			print("Multiplayer: Join UDP totals at timeout (sent=%d, received=%d)." % [sent, received])
 	if _join_stage == JoinStage.CONNECTING:
-		_fail_join("The host did not respond in time.")
+		_fail_join("O anfitrião não respondeu a tempo.")
 	elif _join_stage == JoinStage.REGISTERING:
-		_fail_join("The host connected, but did not register the player.")
+		_fail_join("A conexão abriu, mas o anfitrião não registrou o jogador.")
 
 
 func _fail_join(message: String) -> void:
@@ -216,7 +216,7 @@ func _sync_registered_player(peer_id: int, registered_player_info: Dictionary):
 		join_succeeded.emit()
 	if players.has(peer_id):
 		return
-	var sanitized_info = sanitize_player_info(registered_player_info, "Player_" + str(peer_id))
+	var sanitized_info = sanitize_player_info(registered_player_info, "Jogador " + str(peer_id))
 	players[peer_id] = sanitized_info
 	player_connected.emit(peer_id, sanitized_info)
 
@@ -254,7 +254,7 @@ func sanitize_nickname(nickname: String, fallback: String) -> String:
 	if clean.length() > MAX_NICK_LENGTH:
 		clean = clean.substr(0, MAX_NICK_LENGTH).strip_edges()
 	if clean.is_empty():
-		clean = "Player"
+		clean = "Jogador"
 	return clean
 
 

@@ -1,13 +1,19 @@
 # Primeira viagem da garagem ao marco
 
-1. Execute o projeto com F5 no Godot 4.7-stable. O menu do RoadTrip abre com **Host** e **Join**. Use **Host** para jogar solo ou hospedar a partida. Os clientes usam **Join** com o endereço do host e, quando necessário, `:porta`. O host continua ouvindo UDP 8080.
-2. Hospede. O aviso na parte inferior da tela mostra a ação ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue a roda da garagem com R, aproxime-se do encaixe dianteiro direito e pressione R de novo. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
+1. Execute o projeto com F5 no Godot 4.7-stable. Use **Hospedar** para jogar solo ou abrir uma partida. Os clientes usam **Entrar** com o endereço do anfitrião e, quando necessário, `:porta`. O anfitrião continua ouvindo UDP 8080.
+2. Hospede. O painel de ação à esquerda mostra o que está ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue a roda da garagem com R, aproxime-se do encaixe dianteiro direito e pressione R de novo. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
 3. O posto é o prédio azul-petróleo com cobertura âmbar. O galão está na área marcada sob a cobertura. Use a vaga marcada para manobrar ou parar. R recolhe o galão e, com ele na mão, R transfere combustível junto ao bocal do veículo enquanto estiver a pé e com o carro parado. O tanque começa baixo. Para trocar a roda, solte primeiro o galão com X. Use R para retirar R1, X para soltá-la, R para pegar uma das rodas do posto e R junto ao encaixe para montar. A aderente tem mais aderência que a lisa.
 4. Depois do posto, siga pela faixa escura marcada **ASFALTO** para a volta mais longa ou pela saída **TERRA** para o trecho curto. Com a roda Lisa, o carro perde capacidade de acelerar na terra e a recupera gradualmente junto à borda. Um passageiro pode consultar o mapa com M e orientar enquanto o condutor mantém o controle. As rotas se encontram antes do **MARCO FINAL**. Passe sob o pórtico e pare na área pavimentada, com o condutor a bordo, R1 montada e o abastecimento feito.
 5. Todos os jogadores conectados precisam estar embarcados ou a pé na área de chegada. Essa área vai de 0 a 11 m depois do marco, até 4,8 m para cada lado e até 2 m de altura. Se alguém estiver fora, o jogo mostra **Aguardando o grupo**. A partida conclui quando a pessoa se aproxima, embarca ou desconecta, desde que as demais condições continuem válidas. Todos veem o mesmo tempo de viagem, combustível restante e roda instalada.
-6. Para encerrar a sessão, pressione Esc e escolha **Main Menu**. A tela de **Host** e **Join** reaparece. Se o host encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o host pode usar esse mesmo menu para recomeçar.
+6. Para encerrar a sessão, pressione Esc e escolha **Voltar ao menu**. A tela de **Hospedar** e **Entrar** reaparece. Se o anfitrião encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o anfitrião pode usar esse mesmo menu para recomeçar.
 
 ## Medidas e pontos de integração
+
+O projeto aparece como RoadTrip e continua usando o diretório de dados de
+`3D Multiplayer Template` para manter `user://`, incluindo logs e cache local.
+O caminho usa `godot/app_userdata` no Linux e `Godot/app_userdata` no Windows e
+macOS, sob a pasta de dados de cada plataforma. Os presets de exportação locais
+continuam sendo usados normalmente. [Caminhos de dados do Godot](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
 
 Use coordenadas locais de `Environment/RoadTrip`, com Y para cima e Z positivo saindo da garagem. A camada 2 contém o piso, as paredes e os obstáculos sólidos. A base de colisão é contínua e plana. As cores e marcações distinguem as superfícies nesta versão provisória.
 

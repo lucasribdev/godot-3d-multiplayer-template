@@ -70,7 +70,7 @@ mouse_filter = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.96, 0.97, 1)
 theme_override_font_sizes/font_size = 26
-text = "ONLINE PLAYERS"
+text = "JOGADORES"
 horizontal_alignment = 1
 
 [node name="Count" type="Label" parent="SafeArea/PositionContainer/Panel/MarginContainer/Content"]

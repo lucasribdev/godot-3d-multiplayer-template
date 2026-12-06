@@ -159,7 +159,8 @@ func _board_driver() -> bool:
 
 
 func _shows_wait() -> bool:
-	return _yard.waiting_for_group and "Aguardando o grupo" in _yard._objective.text and not _yard.completed
+	var objective: Label = _level.get_node("Navigation/HUD/Objective/Text/Line")
+	return _yard.waiting_for_group and "Aguardando o grupo" in objective.text and not _yard.completed
 
 
 func _mark(name: String) -> void:

@@ -59,10 +59,30 @@ func _garage_navigation() -> bool:
 	await _press(KEY_M)
 	if not _check(_map.visible and _map.texture != null, "paper map opens while walking"):
 		return false
+	if not await _check_context():
+		return false
 	await _press(KEY_M)
 	if not _check(not _map.visible, "paper map closes with M"):
 		return false
 	return await _install_wheel()
+
+
+func _check_context() -> bool:
+	var wheel: Node3D = _navigation.get_parent().get_node("WheelYard/Parts/LooseWheel")
+	_player.global_position = wheel.global_position + Vector3(-1.1, -0.36, 0.0)
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var action: Label = _navigation._action
+	if not _check(action.is_visible_in_tree() and "Pegar roda" in action.text, "wheel prompt is visible with the map"):
+		return false
+	if not _check_hud_rects():
+		return false
+	_player.global_position = Vector3(-15, 0.1, 10)
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return _check(not action.is_visible_in_tree(), "prompt disappears when the player leaves the target")
 
 
 func _install_wheel() -> bool:
@@ -94,7 +114,23 @@ func _cabin_navigation(tower: Vector3) -> bool:
 	if not await _board(1) or not _check_view(tower):
 		return false
 	await _press(KEY_M)
-	return _check(_map.visible, "passenger can consult the same paper map from the cabin")
+	await _press(KEY_N)
+	return _check(_map.visible, "passenger can consult the same paper map from the cabin") and _check_hud_rects()
+
+
+func _check_hud_rects() -> bool:
+	var caption := _navigation._caption.get_parent() as Control
+	var action := _navigation.get_node("HUD/Context") as Control
+	var map_rect := _map.get_global_rect()
+	var caption_rect := caption.get_global_rect()
+	return _check(
+		(
+			caption.visible
+			and not map_rect.intersects(caption_rect)
+			and (not action.visible or not action.get_global_rect().intersects(caption_rect))
+		),
+		"paper map, contextual action and radio caption occupy distinct areas",
+	)
 
 
 func _board(seat: int) -> bool:

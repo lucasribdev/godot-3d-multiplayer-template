@@ -15,8 +15,6 @@ var completed: bool:
 var _trip_start_msec := -1
 var _result: Dictionary = {}
 
-@onready var _objective: Label = $JourneyHUD/Objective
-
 
 func _accepts_key(key: Key) -> bool:
 	return key == KEY_R or key == KEY_X
@@ -69,6 +67,8 @@ func _update_interaction_hint() -> void:
 		return
 	var wheel := _held(peer)
 	if wheel != null:
+		if not seats.is_parked():
+			return
 		controls_hint = "X · Soltar roda"
 		if _installed() == null and wheel.fit == SLOT_FIT and _in_reach(actor, socket.global_position):
 			controls_hint = "R · Instalar roda %s    %s" % [wheel.variant_name, controls_hint]
@@ -78,6 +78,7 @@ func _update_interaction_hint() -> void:
 		if (
 			can.level_liters > 0.0
 			and tank.level_liters < tank.capacity_liters
+			and seats.is_parked()
 			and _in_reach(actor, filler.global_position)
 		):
 			controls_hint = "R · Abastecer    " + controls_hint
@@ -85,7 +86,7 @@ func _update_interaction_hint() -> void:
 		var target := _nearest_interactable(actor)
 		if target == can:
 			controls_hint = "R · Pegar galão"
-		elif target is Wheel:
+		elif target is Wheel and seats.is_parked():
 			var action := "Remover" if target.location == Carryable.Location.INSTALLED else "Pegar"
 			controls_hint = "R · %s roda %s" % [action, target.variant_name]
 
@@ -177,28 +178,25 @@ func _group_at_finish() -> bool:
 	return true
 
 
-func _process(delta: float) -> void:
-	super(delta)
-	_objective.visible = (
-		fuel_state_ready()
-		and _actor(multiplayer.get_unique_id()) != null
-		and not get_parent().is_camera_input_blocked()
-	)
-	if not _objective.visible:
-		return
+func objective_text() -> String:
 	var car := seats.vehicle
 	if completed:
-		_objective.text = _format_result()
-	elif waiting_for_group:
-		_objective.text = "Aguardando o grupo · embarque ou venha para a área depois do marco"
-	elif car.fuel_tank.level_liters <= 0.0:
-		_objective.text = "Tanque vazio · use o galão se estiver ao alcance ou volte ao menu para recomeçar"
-	elif not car.required_wheel_installed:
-		_objective.text = "Instale a roda dianteira direita · R"
-	elif not refueled:
-		_objective.text = "Vá ao posto, pegue o galão e abasteça · R"
-	else:
-		_objective.text = "Siga pelo asfalto ou pela terra e pare depois do marco"
+		return _format_result()
+	if waiting_for_group:
+		return "Aguardando o grupo\nEmbarque ou venha para a área depois do marco."
+	if car.fuel_tank.level_liters <= 0.0:
+		return "Tanque vazio. Use o galão se estiver ao alcance ou volte ao menu para recomeçar."
+	if not car.required_wheel_installed:
+		return "Instale a roda dianteira direita."
+	if not refueled:
+		return "Vá ao posto e abasteça a perua."
+	return "Siga pelo asfalto ou pela terra e pare depois do marco."
+
+
+func interaction_notice() -> String:
+	if not can_notice.is_empty():
+		return can_notice
+	return _notice if Time.get_ticks_msec() < _notice_until else ""
 
 
 func _format_result() -> String:
@@ -206,7 +204,7 @@ func _format_result() -> String:
 	var minutes := floori(seconds / 60.0)
 	var liters := ("%.2f" % _result.fuel_liters).replace(".", ",")
 	return (
-		"Viagem concluída · %02d:%02d · %s L · %s · Esc para voltar ao menu"
+		"Viagem concluída\nTempo  %02d:%02d\nCombustível  %s L\nRoda  %s\nEsc · Voltar ao menu"
 		% [
 			minutes,
 			seconds % 60,

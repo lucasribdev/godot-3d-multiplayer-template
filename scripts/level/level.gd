@@ -134,7 +134,7 @@ func _sync_walking_animations_to_peer(peer_id: int) -> void:
 func _on_host_pressed(nickname: String, skin: String):
 	var error = Network.start_host(nickname, skin)
 	if error:
-		var message := "Could not host on UDP %d: %s" % [Network.SERVER_PORT, error_string(error)]
+		var message := "Não foi possível hospedar na porta UDP %d (erro %d)." % [Network.SERVER_PORT, error]
 		print("Multiplayer: ", message)
 		main_menu.show_connection_status(message)
 		main_menu.show_menu()
@@ -150,11 +150,11 @@ func _on_join_pressed(nickname: String, skin: String, address: String):
 		return
 	var endpoint := Network.parse_join_endpoint(address)
 	if endpoint.is_empty():
-		main_menu.show_connection_status("Enter an IPv4 address or hostname, optionally with :port (1–65535).")
+		main_menu.show_connection_status("Informe o IPv4 ou o nome do servidor. A porta é opcional (1–65535).")
 		return
 	var error = Network.join_game(nickname, skin, endpoint.address, endpoint.port)
 	if error:
-		_on_join_failed("Could not start the connection: " + error_string(error))
+		_on_join_failed("Não foi possível iniciar a conexão (erro %d)." % error)
 
 
 func _on_join_progress(message: String) -> void:
@@ -179,7 +179,7 @@ func _on_join_succeeded() -> void:
 func _on_join_cancelled() -> void:
 	if _join_pending:
 		Network.leave_game()
-		_on_join_failed("Connection cancelled.")
+		_on_join_failed("Conexão cancelada.")
 
 
 func _add_player(id: int, player_info: Dictionary) -> Character:
@@ -192,7 +192,7 @@ func _add_player(id: int, player_info: Dictionary) -> Character:
 	player.legacy_gameplay_enabled = legacy_gameplay_enabled
 	players_container.add_child(player, true)
 
-	var nick = Network.sanitize_nickname(str(player_info.get("nick", "")), "Player_" + str(id))
+	var nick = Network.sanitize_nickname(str(player_info.get("nick", "")), "Jogador " + str(id))
 	player.nickname.text = nick
 
 	var skin_enum = Network.sanitize_skin_value(player_info.get("skin", Character.SkinColor.BLUE))
@@ -290,7 +290,7 @@ func submit_chat_message(message_text: String):
 
 func _broadcast_chat_message(sender_id: int, message_text: String):
 	var player_info = Network.players.get(sender_id, {})
-	var nick = Network.sanitize_nickname(str(player_info.get("nick", "")), "Player_" + str(sender_id))
+	var nick = Network.sanitize_nickname(str(player_info.get("nick", "")), "Jogador " + str(sender_id))
 	show_chat_message.rpc(nick, message_text)
 
 

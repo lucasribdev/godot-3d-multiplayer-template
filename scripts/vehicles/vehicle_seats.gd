@@ -526,6 +526,10 @@ func _process(_delta: float) -> void:
 	message.show()
 
 
+func recent_notice() -> String:
+	return _notice if Time.get_ticks_msec() < _notice_until else ""
+
+
 func _notify(peer_id: int, text: String) -> void:
 	if peer_id == 1:
 		_receive_notice(text)
