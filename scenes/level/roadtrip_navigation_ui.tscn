@@ -4,6 +4,7 @@
 [ext_resource type="Texture2D" path="res://assets/environment/navigation/paper_map.png" id="2_map"]
 [ext_resource type="AudioStream" path="res://assets/environment/navigation/garage_radio.wav" id="3_radio"]
 [ext_resource type="Theme" path="res://assets/ui/road_trip_theme.tres" id="4_theme"]
+[ext_resource type="Script" path="res://scripts/ui/road_trip_instruments.gd" id="5_instruments"]
 
 [node name="Navigation" type="CanvasLayer"]
 layer = 8
@@ -68,6 +69,18 @@ text = "PERUA"
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 autowrap_mode = 3
+
+[node name="Instruments" type="Control" parent="HUD"]
+visible = false
+layout_mode = 0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -328.0
+offset_top = 22.0
+offset_right = -24.0
+offset_bottom = 152.0
+mouse_filter = 2
+script = ExtResource("5_instruments")
 
 [node name="Context" type="PanelContainer" parent="HUD"]
 visible = false

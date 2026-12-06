@@ -133,6 +133,10 @@ func _physics_process(delta: float) -> void:
 	_apply_occupants()
 
 
+func dashboard_speed_mps() -> float:
+	return _drive.dashboard_speed_mps()
+
+
 func _sample_motion(delta: float) -> void:
 	if (
 		vehicle.linear_velocity.length_squared() <= STOP_SPEED * STOP_SPEED
