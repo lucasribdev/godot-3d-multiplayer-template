@@ -1,10 +1,10 @@
 # Primeira viagem da garagem ao marco
 
 1. Execute o projeto com F5 no Godot 4.7-stable. Use **Hospedar** para jogar solo ou abrir uma partida. Os clientes usam **Entrar** com o endereço do anfitrião e, quando necessário, `:porta`. O anfitrião continua ouvindo UDP 8080.
-2. Hospede. O painel de ação à esquerda mostra o que está ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue o mapa de papel na bancada com R para liberar M para o grupo. Pegue a roda com R, aproxime-se do encaixe dianteiro direito e pressione R de novo. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
-3. O posto é o prédio azul-petróleo com cobertura âmbar. O galão está na área marcada sob a cobertura. Use a vaga marcada para manobrar ou parar. R recolhe o galão e, com ele na mão, R transfere combustível junto ao bocal do veículo enquanto estiver a pé e com o carro parado. O tanque começa baixo. Para trocar a roda, solte primeiro o galão com X. Use R para retirar R1, X para soltá-la, R para pegar uma das rodas do posto e R junto ao encaixe para montar. A aderente tem mais aderência que a lisa.
-4. Depois do posto, siga pela faixa escura marcada **ASFALTO** para a volta mais longa ou pela saída **TERRA** para o trecho curto. Com a roda Lisa, o carro perde capacidade de acelerar na terra e a recupera gradualmente junto à borda. Um passageiro pode consultar o mapa com M e orientar enquanto o condutor mantém o controle. As rotas se encontram antes do **MARCO FINAL**. Passe sob o pórtico e pare na área pavimentada, com o condutor a bordo, R1 montada e o abastecimento feito.
-5. Todos os jogadores conectados precisam estar embarcados ou a pé na área de chegada. Essa área vai de 0 a 11 m depois do marco, até 4,8 m para cada lado e até 2 m de altura. Se alguém estiver fora, o jogo mostra **Aguardando o grupo**. A partida conclui quando a pessoa se aproxima, embarca ou desconecta, desde que as demais condições continuem válidas. Todos veem o mesmo tempo de viagem e a roda instalada. A quantidade de combustível aparece apenas para quem está embarcado.
+2. Hospede. O painel de ação à esquerda mostra o que está ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue o mapa de papel na bancada com R para liberar M para o grupo. Pegue a roda Asfalto solta com R, aproxime-se do R1 dianteiro direito e pressione R de novo. As outras três já estão montadas. A perua só tem tração com os quatro encaixes ocupados. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
+3. O posto é o prédio azul-petróleo com cobertura âmbar. O galão está na área marcada sob a cobertura. Use a vaga marcada para manobrar ou parar. R recolhe o galão e, com ele na mão, R transfere combustível junto ao bocal do veículo enquanto estiver a pé e com o carro parado. O tanque começa baixo. Para trocar a roda, solte primeiro o galão com X. Use R para retirar a roda do encaixe desejado, X para soltá-la, R para pegar uma das rodas do posto e R junto ao encaixe para montar. É possível misturar Asfalto e Todo Terreno.
+4. Depois do posto, siga pela faixa escura marcada **ASFALTO** para a volta mais longa ou pela saída **TERRA** para o trecho curto. Asfalto tem mais aderência no seco e Todo Terreno no piso solto. A transição é calculada em cada roda. Um passageiro pode consultar o mapa com M e orientar enquanto o condutor mantém o controle. As rotas se encontram antes do **MARCO FINAL**. Passe sob o pórtico e pare na área pavimentada, com o condutor a bordo, quatro rodas montadas e o abastecimento feito.
+5. Todos os jogadores conectados precisam estar embarcados ou a pé na área de chegada. Essa área vai de 0 a 11 m depois do marco, até 4,8 m para cada lado e até 2 m de altura. Se alguém estiver fora, o jogo mostra **Aguardando o grupo**. A partida conclui quando a pessoa se aproxima, embarca ou desconecta, desde que as demais condições continuem válidas. Todos veem o mesmo tempo de viagem e a composição das rodas instaladas. A quantidade de combustível aparece apenas para quem está embarcado.
 6. Para encerrar a sessão, pressione Esc e escolha **Voltar ao menu**. A tela de **Hospedar** e **Entrar** reaparece. Se o anfitrião encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o anfitrião pode usar esse mesmo menu para recomeçar.
 
 
@@ -13,8 +13,8 @@
 A pé, aproxime-se da traseira da perua parada. A tampa abre e os dois espaços
 indicam a ocupação. Use H para guardar a roda ou o galão da mão. Com a mão
 livre, use H para retirar o objeto. Se os dois espaços estiverem ocupados,
-aproxime-se do lado do objeto desejado. R continua servindo para a roda
-dianteira e para abastecer no bocal. Enquanto estiver com roda ou galão na
+aproxime-se do lado do objeto desejado. R continua servindo para os encaixes das
+rodas e para abastecer no bocal. Enquanto estiver com roda ou galão na
 mão, o acesso ao banco do condutor e a troca para esse banco ficam indisponíveis.
 
 ## Medidas e pontos de integração
@@ -59,7 +59,9 @@ disputa pela roda e desembarques na vaga do posto. Outra prova usa um servidor
 dedicado e três clientes para verificar aviso, retorno a pé, desconexão e
 resultado compartilhado. A recuperação de roda e galão também roda em ENet.
 
-## Medição da bifurcação
+## Medição histórica da bifurcação (#45)
+
+Os números abaixo são da configuração anterior com troca exclusiva em R1.
 
 Execute a cena de prova três vezes. Em cada execução, as quatro combinações
 completam a viagem solo. As linhas `P1` registram o tempo de física entre os
@@ -86,3 +88,32 @@ sem procura de rota. O roteiro manual usa Forward+, controles reais e PCs
 separados. Cronometre da primeira tentativa de montar R1 até a confirmação no
 marco para avaliar a meta humana de 8 a 12 minutos da #26. Preferência de rota
 e utilidade da orientação ficam para sessões com participantes.
+
+## Quatro encaixes e contraste de piso (#59)
+
+R1 é dianteiro direito, R2 dianteiro esquerdo, R3 traseiro direito e R4
+traseiro esquerdo. Retire e recoloque cada roda com R e confirme que a perua
+só volta a tracionar quando o último encaixe estiver ocupado. O porta-malas
+continua aceitando uma roda fora dos encaixes e um galão.
+
+A perua existente foi medida em piso plano, partindo parada com 0,80 L, a 60
+passos de física por segundo. Aplicou-se 80% de acelerador por 82 passos e,
+mantendo o acelerador, 90% de direção por outros 88. O trecho de barro foi
+simulado na prova com a mesma classificação de contato usada pelo ramal de
+terra, sobre o mesmo piso plano. A montagem mista usou Asfalto em R1/R4 e
+Todo Terreno em R2/R3.
+
+| Piso | Montagem | Rotação acumulada na curva | Deslocamento lateral absoluto |
+| --- | --- | ---: | ---: |
+| Seco | 4 Asfalto | 89,06° | 8,647 m |
+| Seco | 4 Todo Terreno | 83,30° | 8,009 m |
+| Seco | Mista | 85,01° | 8,252 m |
+| Barro | 4 Asfalto | 61,85° | 5,875 m |
+| Barro | 4 Todo Terreno | 89,67° | 8,732 m |
+| Barro | Mista | 88,21° | 8,367 m |
+
+Cada valor é a mediana de três repetições. A leitura de cada roda usa a sua
+posição de contato e transita na borda do piso solto. A interpretação humana
+fica pendente. No teste manual, peça ao condutor que descreva em qual montagem
+a perua respondeu à mesma curva com mais facilidade e o que mudou entre os
+pisos.

@@ -221,7 +221,7 @@ func _join_garage_wheel_test() -> bool:
 			return false
 		player.request_animation_state.rpc_id(1, &"Attack1")
 		player.request_pickup.rpc_id(1)
-		_yard._request_action.rpc_id(1, Yard.Action.PICK_UP, TIRE_ID, 0)
+		_yard._request_action.rpc_id(1, Yard.Action.PICK_UP, TIRE_ID, 0, 0)
 		_mark("contest-requested")
 		if not await _wait(
 			func(): return _flag("contest-resolved") and wheel.holder_peer > 0, "contested wheel resolved"

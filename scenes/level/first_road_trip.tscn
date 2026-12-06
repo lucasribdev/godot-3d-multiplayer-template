@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://assets/vehicles/roadtrip/roadtrip_carroceria.glb" id="3_body"]
 [ext_resource type="PackedScene" path="res://assets/vehicles/roadtrip/roadtrip_roda.glb" id="4_wheel"]
 [ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_modular_wheel.tscn" id="5_modular"]
-[ext_resource type="PackedScene" path="res://scenes/vehicles/modular_wheel_slick.tscn" id="6_slick"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_all_terrain_wheel.tscn" id="6_terrain"]
 [ext_resource type="Script" path="res://scripts/level/road_trip_yard.gd" id="7_journey"]
 
 [ext_resource type="PackedScene" path="res://scenes/level/road_trip_player.tscn" id="8_driver"]
@@ -46,9 +46,8 @@ visible = false
 
 [node name="Landmarks" parent="Environment/RoadTrip" instance=ExtResource("9_landmarks")]
 
-[node name="Vehicle" parent="Environment" node_paths=PackedStringArray("slow_road")]
+[node name="Vehicle" parent="Environment"]
 position = Vector3(0, 0.56, 0)
-slow_road = NodePath("../RoadTrip/Surfaces/ShortDirt")
 
 [node name="Chassis" parent="Environment/Vehicle"]
 visible = false
@@ -61,20 +60,26 @@ visible = false
 
 [node name="Wagon" parent="Environment/Vehicle" instance=ExtResource("3_body")]
 
-[node name="Tire" parent="Environment/Vehicle/FrontLeft"]
-visible = false
+[node name="SocketLabel2" type="Label3D" parent="Environment/Vehicle"]
+position = Vector3(1.1, 0.80, 1.12)
+billboard = 1
+modulate = Color(0.63, 0.98, 1, 1)
+outline_size = 8
+font_size = 32
 
-[node name="WagonWheel" parent="Environment/Vehicle/FrontLeft" instance=ExtResource("4_wheel")]
+[node name="SocketLabel3" type="Label3D" parent="Environment/Vehicle"]
+position = Vector3(-1.1, 0.80, -1.12)
+billboard = 1
+modulate = Color(0.63, 0.98, 1, 1)
+outline_size = 8
+font_size = 32
 
-[node name="Tire" parent="Environment/Vehicle/RearLeft"]
-visible = false
-
-[node name="WagonWheel" parent="Environment/Vehicle/RearLeft" instance=ExtResource("4_wheel")]
-
-[node name="Tire" parent="Environment/Vehicle/RearRight"]
-visible = false
-
-[node name="WagonWheel" parent="Environment/Vehicle/RearRight" instance=ExtResource("4_wheel")]
+[node name="SocketLabel4" type="Label3D" parent="Environment/Vehicle"]
+position = Vector3(1.1, 0.80, -1.12)
+billboard = 1
+modulate = Color(0.63, 0.98, 1, 1)
+outline_size = 8
+font_size = 32
 
 [node name="TrunkHinge" type="Node3D" parent="Environment/Vehicle"]
 position = Vector3(0, 0.32, -1.52)
@@ -117,16 +122,21 @@ text = "Bocal · R"
 recovery_origin = NodePath("../Environment/RoadTrip")
 recovery_bounds = AABB(-38, -6, -20, 76, 31, 194)
 
-[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "workshop_map")]
+[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "workshop_map", "loose_surface", "additional_sockets", "additional_slot_labels")]
 script = ExtResource("7_journey")
 controls_hint = ""
 finish_marker = NodePath("../Environment/RoadTrip/Anchors/Finish")
 workshop_map = NodePath("../Environment/RoadTrip/Landmarks/WorkshopMap")
+loose_surface = NodePath("../Environment/RoadTrip/Surfaces/ShortDirt")
+additional_sockets = [NodePath("../Environment/Vehicle/FrontLeft"), NodePath("../Environment/Vehicle/RearRight"), NodePath("../Environment/Vehicle/RearLeft")]
+additional_slot_labels = [NodePath("../Environment/Vehicle/SocketLabel2"), NodePath("../Environment/Vehicle/SocketLabel3"), NodePath("../Environment/Vehicle/SocketLabel4")]
 arena = NodePath("../Environment/RoadTrip")
 arena_bounds = AABB(-38, -6, -20, 76, 31, 194)
 
 [node name="LooseWheel" parent="WheelYard/Parts"]
 position = Vector3(-3.25, 0.43, 1.55)
+variant_name = "Asfalto"
+loose_grip = 0.85
 
 [node name="Tire" parent="WheelYard/Parts/LooseWheel"]
 visible = false
@@ -136,11 +146,26 @@ visible = false
 
 [node name="WagonWheel" parent="WheelYard/Parts/LooseWheel" instance=ExtResource("4_wheel")]
 
-[node name="SpareGrip" parent="WheelYard/Parts" instance=ExtResource("5_modular")]
+[node name="FrontLeftWheel" parent="WheelYard/Parts" instance=ExtResource("5_modular")]
+position = Vector3(3.4, 0.43, 2.2)
+piece_id = &"roadtrip_front_left"
+initial_slot = 1
+
+[node name="RearRightWheel" parent="WheelYard/Parts" instance=ExtResource("5_modular")]
+position = Vector3(-3.6, 0.43, -1.5)
+piece_id = &"roadtrip_rear_right"
+initial_slot = 2
+
+[node name="RearLeftWheel" parent="WheelYard/Parts" instance=ExtResource("5_modular")]
+position = Vector3(3, 0.43, -1.5)
+piece_id = &"roadtrip_rear_left"
+initial_slot = 3
+
+[node name="SpareGrip" parent="WheelYard/Parts" instance=ExtResource("6_terrain")]
 position = Vector3(9.0, 0.43, 59.0)
 piece_id = &"roadtrip_grip_spare"
 
-[node name="SpareSlick" parent="WheelYard/Parts" instance=ExtResource("6_slick")]
+[node name="SpareSlick" parent="WheelYard/Parts" instance=ExtResource("5_modular")]
 position = Vector3(11.0, 0.43, 59.0)
 piece_id = &"roadtrip_slick"
 

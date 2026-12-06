@@ -32,6 +32,11 @@ func _run() -> void:
 	level.main_menu.nick_input.text = "NavigationTester"
 	level.main_menu.host_button.pressed.emit()
 	_player = level.players_container.get_node_or_null("1")
+	if not _check(
+		_yard._sockets.size() == 4 and _yard._installed() == null and _yard.wheel_setup_text() == "3 Asfalto",
+		"RoadTrip starts with three Asfalto tires and empty R1",
+	):
+		return
 	if not await _garage_navigation():
 		return
 	var tower: Node3D = level.get_node("Environment/RoadTrip/Landmarks/WaterTower/Tank")
@@ -125,7 +130,32 @@ func _install_wheel() -> bool:
 		return false
 	_player.global_position = _seats.vehicle.to_global(Vector3(-1.75, -0.34, 1.12))
 	await _press(KEY_R)
-	return _check(_seats.vehicle.required_wheel_installed, "car is ready before using the navigation camera")
+	return await _check_four_slots(yard)
+
+
+func _check_four_slots(yard: Yard) -> bool:
+	var car := _seats.vehicle
+	for slot_index in yard._sockets.size():
+		var wheel := yard._installed(slot_index)
+		var anchor := yard._sockets[slot_index]
+		var side := signf(car.to_local(anchor.global_position).x)
+		_player.global_position = anchor.global_position + car.global_basis.x * side * 0.85 - Vector3.UP * 0.25
+		await _press(KEY_R)
+		car.set_drive_command(1.0, 0.0, 0.0)
+		if not _check(
+			yard._installed(slot_index) == null and yard._held(1) == wheel and car.engine_force == 0.0,
+			"removing R%d holds its original wheel and cuts power" % (slot_index + 1),
+		):
+			return false
+		await _press(KEY_R)
+		car.set_drive_command(1.0, 0.0, 0.0)
+		if not _check(
+			yard._installed(slot_index) == wheel and car.required_wheel_installed and car.engine_force > 0.0,
+			"reinstalling R%d restores power" % (slot_index + 1),
+		):
+			return false
+	car.set_drive_command(0.0, 1.0, 0.0)
+	return true
 
 
 func _check_trunk_cycle(yard: Yard, wheel: Yard.Wheel) -> bool:

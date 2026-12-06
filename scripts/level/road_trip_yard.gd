@@ -1,8 +1,9 @@
 extends "res://scripts/vehicles/fuel_yard.gd"
 
-const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
-const SLICK_WHEEL_ID := &"roadtrip_slick"
-const SLICK_DIRT_SPEED := 3.2
+const SURFACE_EDGE_BLEND := 1.0
+
+@export var loose_surface: CSGPolygon3D
+@export var additional_slot_labels: Array[Label3D] = []
 
 @export var finish_marker: Marker3D
 @export var workshop_map: MeshInstance3D
@@ -46,8 +47,14 @@ func _perform_key(actor: Character, key: Key) -> void:
 			_queue_request({"peer": peer, "map": true})
 		else:
 			_request_map_pickup.rpc_id(1)
-	elif key == KEY_X or _held(peer) != null:
+	elif key == KEY_X:
 		super(actor, key)
+	elif _held(peer) != null:
+		var slot_index := _nearest_socket(actor)
+		if slot_index >= 0:
+			_submit_action(Action.INSTALL, _held(peer).piece_id, slot_index)
+		else:
+			_receive_result(Result.OUT_OF_REACH)
 	elif _holds_can(peer):
 		_submit_can_action(CanAction.REFUEL)
 	else:
@@ -91,7 +98,11 @@ func _nearest_interactable(actor: Character) -> Carryable:
 	for piece: Carryable in [can] + _parts.values():
 		if piece.location == Carryable.Location.HAND or piece.location == Carryable.Location.STOWED:
 			continue
-		var point := socket.global_position if piece.location == Carryable.Location.INSTALLED else piece.global_position
+		var point := (
+			_sockets[(piece as Wheel).installed_slot].global_position
+			if piece.location == Carryable.Location.INSTALLED
+			else piece.global_position
+		)
 		var distance := actor.global_position.distance_squared_to(point)
 		if distance < closest_distance and _in_reach(actor, point):
 			target = piece
@@ -106,9 +117,25 @@ func _interact_with_nearest(actor: Character) -> void:
 	elif target != null:
 		var wheel := target as Wheel
 		var action := Action.REMOVE if wheel.location == Carryable.Location.INSTALLED else Action.PICK_UP
-		_submit_action(action, wheel.piece_id)
+		_submit_action(action, wheel.piece_id, maxi(wheel.installed_slot, 0))
 	else:
 		_receive_result(Result.OUT_OF_REACH)
+
+
+func _nearest_socket(actor: Character) -> int:
+	var nearest := -1
+	var best := INF
+	for slot_index in _sockets.size():
+		var point := _sockets[slot_index].global_position
+		var distance := actor.global_position.distance_squared_to(point)
+		if distance < best and _in_reach(actor, point):
+			nearest = slot_index
+			best = distance
+	return nearest
+
+
+func _parked_for_hint() -> bool:
+	return seats.is_parked() if multiplayer.is_server() else seats.dashboard_speed_mps() <= VehicleSeats.STOP_SPEED
 
 
 func _update_interaction_hint() -> void:
@@ -125,18 +152,19 @@ func _update_interaction_hint() -> void:
 		return
 	var wheel := _held(peer)
 	if wheel != null:
-		if not seats.is_parked():
+		if not _parked_for_hint():
 			return
 		controls_hint = "X · Soltar roda"
-		if _installed() == null and wheel.fit == SLOT_FIT and _in_reach(actor, socket.global_position):
-			controls_hint = "R · Instalar roda %s    %s" % [wheel.variant_name, controls_hint]
+		var slot_index := _nearest_socket(actor)
+		if slot_index >= 0 and _installed(slot_index) == null and wheel.fit == SLOT_FIT:
+			controls_hint = "R · Instalar roda %s em R%d    %s" % [wheel.variant_name, slot_index + 1, controls_hint]
 	elif _holds_can(peer):
 		controls_hint = "X · Soltar galão"
 		var tank := seats.vehicle.fuel_tank
 		if (
 			can.level_liters > 0.0
 			and tank.level_liters < tank.capacity_liters
-			and seats.is_parked()
+			and _parked_for_hint()
 			and _in_reach(actor, filler.global_position)
 		):
 			controls_hint = "R · Abastecer    " + controls_hint
@@ -144,9 +172,11 @@ func _update_interaction_hint() -> void:
 		var target := _nearest_interactable(actor)
 		if target == can:
 			controls_hint = "R · Pegar galão"
-		elif target is Wheel and seats.is_parked():
+		elif target is Wheel and _parked_for_hint():
 			var action := "Remover" if target.location == Carryable.Location.INSTALLED else "Pegar"
 			controls_hint = "R · %s roda %s" % [action, target.variant_name]
+			if target.location == Carryable.Location.INSTALLED:
+				controls_hint += " de R%d" % (target.installed_slot + 1)
 
 
 func _trunk_in_reach(actor: Character) -> bool:
@@ -329,10 +359,50 @@ func _refuel(actor: Character) -> CanResult:
 
 func _refresh_socket() -> void:
 	super()
-	var wheel := _installed()
-	seats.vehicle.slow_road_forward_speed = (
-		SLICK_DIRT_SPEED if wheel != null and wheel.piece_id == SLICK_WHEEL_ID else Vehicle.FORWARD_SPEED
-	)
+	for index in additional_slot_labels.size():
+		var mounted := _installed(index + 1)
+		var name := mounted.variant_name if mounted != null else "vazio"
+		additional_slot_labels[index].text = "R%d · %s" % [index + 2, name]
+
+
+func _apply_surface_grip() -> void:
+	for slot_index in _sockets.size():
+		var wheel := _installed(slot_index)
+		var anchor := _sockets[slot_index]
+		if wheel == null or not anchor.is_in_contact():
+			continue
+		var loose := _loose_surface_weight(anchor.get_contact_point())
+		anchor.wheel_friction_slip = lerpf(wheel.tire_grip, wheel.loose_grip, loose)
+
+
+func _loose_surface_weight(contact: Vector3) -> float:
+	if loose_surface == null:
+		return 0.0
+	var local := loose_surface.to_local(contact)
+	var point := Vector2(local.x, local.y)
+	var polygon := loose_surface.polygon
+	if not Geometry2D.is_point_in_polygon(point, polygon):
+		return 0.0
+	var distance := SURFACE_EDGE_BLEND
+	for index in polygon.size():
+		var edge := Geometry2D.get_closest_point_to_segment(
+			point, polygon[index], polygon[(index + 1) % polygon.size()]
+		)
+		distance = minf(distance, point.distance_to(edge))
+	return smoothstep(0.0, SURFACE_EDGE_BLEND, distance)
+
+
+func wheel_setup_text() -> String:
+	# List the mix in socket order, keeping the same spelling as the wheel labels.
+	var counts: Dictionary[String, int] = {}
+	for slot_index in _sockets.size():
+		var wheel := _installed(slot_index)
+		if wheel != null:
+			counts[wheel.variant_name] = counts.get(wheel.variant_name, 0) + 1
+	var setup := PackedStringArray()
+	for name in counts:
+		setup.append("%d %s" % [counts[name], name])
+	return " · ".join(setup) if not setup.is_empty() else "Nenhuma instalada"
 
 
 func _recover_holders() -> void:
@@ -358,14 +428,15 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	_update_interaction_hint()
 	_update_trunk_hint()
-	if not multiplayer.multiplayer_peer is ENetMultiplayerPeer or not multiplayer.is_server() or completed:
+	if not multiplayer.multiplayer_peer is ENetMultiplayerPeer or not multiplayer.is_server():
+		return
+	_apply_surface_grip()
+	if completed:
 		return
 	if _trip_start_msec < 0:
 		_trip_start_msec = Time.get_ticks_msec()
-	var wheel := _installed()
 	var parked_at_finish := (
 		refueled
-		and wheel != null
 		and seats.vehicle.required_wheel_installed
 		and seats.occupant(VehicleSeats.DRIVER) != 0
 		and seats.is_parked()
@@ -377,7 +448,7 @@ func _physics_process(delta: float) -> void:
 			{
 				"elapsed_msec": Time.get_ticks_msec() - _trip_start_msec,
 				"fuel_liters": seats.vehicle.fuel_tank.level_liters,
-				"wheel": wheel.variant_name,
+				"wheel": wheel_setup_text(),
 			},
 		)
 	elif waiting_for_group != parked_at_finish:
@@ -408,7 +479,11 @@ func objective_text(show_fuel_amount: bool) -> String:
 	if car.fuel_tank.level_liters <= 0.0:
 		return "Tanque vazio. Use o galão se estiver ao alcance ou volte ao menu para recomeçar."
 	if not car.required_wheel_installed:
-		return "Instale a roda dianteira direita."
+		var missing := PackedStringArray()
+		for slot_index in _sockets.size():
+			if _installed(slot_index) == null:
+				missing.append("R%d" % (slot_index + 1))
+		return "Complete os encaixes da perua. Falta: " + ", ".join(missing) + "."
 	if not refueled:
 		return "Vá ao posto e abasteça a perua."
 	return "Siga pelo asfalto ou pela terra e pare depois do marco."
@@ -430,7 +505,7 @@ func _format_result(show_fuel_amount: bool) -> String:
 	elif _result.fuel_liters <= 0.0:
 		fuel_line = "\nTanque vazio"
 	return (
-		"Viagem concluída\nTempo  %02d:%02d%s\nRoda  %s\nEsc · Voltar ao menu"
+		"Viagem concluída\nTempo  %02d:%02d%s\nRodas  %s\nEsc · Voltar ao menu"
 		% [minutes, seconds % 60, fuel_line, _result.wheel]
 	)
 

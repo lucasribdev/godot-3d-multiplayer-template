@@ -250,7 +250,7 @@ func _client_race(role: String) -> bool:
 		return false
 	var expected: int = _yard._part_versions[BLUE]
 	_yard._submit_action(Yard.Action.PICK_UP, BLUE)
-	_yard._request_action.rpc_id(1, Yard.Action.PICK_UP, BLUE, expected)
+	_yard._request_action.rpc_id(1, Yard.Action.PICK_UP, BLUE, expected, 0)
 	if not await _wait(func(): return blue.location == Wheel.Location.HAND, "exclusive holder replicated"):
 		return false
 	if not _expect(

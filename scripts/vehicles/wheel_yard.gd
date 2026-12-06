@@ -56,6 +56,7 @@ const MESSAGES := {
 
 @export var seats: VehicleSeats
 @export var socket: VehicleWheel3D
+@export var additional_sockets: Array[VehicleWheel3D] = []
 @export var slot_label: Label3D
 @export var controls_hint := "R: pegar / instalar / remover    X: soltar"
 
@@ -68,26 +69,30 @@ var _part_versions: Dictionary[StringName, int] = {}
 var _drop_reservations: Dictionary[Carryable, Vector3] = {}
 var _notice := ""
 var _notice_until := 0
-var _default_grip: float
+var _sockets: Array[VehicleWheel3D] = []
+var _default_grips: Array[float] = []
 
 @onready var _rack: Node3D = $Parts
 @onready var _hud: Label = $WheelHUD/Status
 
 
 func _ready() -> void:
-	_default_grip = socket.wheel_friction_slip
-	var original_tire := socket.get_node("Tire") as MeshInstance3D
-	original_tire.hide()
+	_sockets = [socket]
+	_sockets.append_array(additional_sockets)
+	for anchor in _sockets:
+		_default_grips.append(anchor.wheel_friction_slip)
+		anchor.get_node("Tire").hide()
 	for child in _rack.get_children():
 		if child is Wheel:
 			_register(child)
+	_mount_starting_wheels()
 	_refresh_socket()
 	Network.server_disconnected.connect(_reset_parts)
 	Network.player_connected.connect(_send_joining_state)
 
 
 ## The local input and the network request share this host-side transition on a physics tick.
-func apply_action(actor: Character, action: Action, piece_id: StringName) -> Result:
+func apply_action(actor: Character, action: Action, piece_id: StringName, slot_index := 0) -> Result:
 	var allowed := _check_actor(actor)
 	if allowed != Result.OK:
 		return allowed
@@ -96,7 +101,7 @@ func apply_action(actor: Character, action: Action, piece_id: StringName) -> Res
 	var piece: Wheel = _parts.get(piece_id)
 	if not is_instance_valid(piece):
 		return Result.UNKNOWN_PART
-	return _transition(actor, action, piece)
+	return _transition(actor, action, piece, slot_index)
 
 
 func _check_actor(actor: Character) -> Result:
@@ -112,9 +117,9 @@ func _check_actor(actor: Character) -> Result:
 	return Result.OK
 
 
-func _transition(actor: Character, action: Action, piece: Wheel) -> Result:
+func _transition(actor: Character, action: Action, piece: Wheel, slot_index: int) -> Result:
 	var peer := actor.get_multiplayer_authority()
-	var result := _check_action(actor, peer, action, piece)
+	var result := _check_action(actor, peer, action, piece, slot_index)
 	if result != Result.OK:
 		return result
 	match action:
@@ -122,7 +127,7 @@ func _transition(actor: Character, action: Action, piece: Wheel) -> Result:
 			_drop_reservations.erase(piece)
 			piece.place(Wheel.Location.HAND, _grip_pose(actor), peer)
 		Action.INSTALL:
-			piece.place(Wheel.Location.INSTALLED, socket.global_transform)
+			piece.mount(slot_index, _sockets[slot_index].global_transform)
 		Action.DROP:
 			var pose := _drop_pose(actor, piece)
 			if not pose.origin.is_finite():
@@ -132,16 +137,20 @@ func _transition(actor: Character, action: Action, piece: Wheel) -> Result:
 	return Result.OK
 
 
-func _check_action(actor: Character, peer: int, action: Action, piece: Wheel) -> Result:
+func _check_action(actor: Character, peer: int, action: Action, piece: Wheel, slot_index: int) -> Result:
 	match action:
 		Action.PICK_UP:
 			return _check_pickup(actor, peer, piece)
 		Action.DROP:
 			return Result.OK if _held(peer) == piece else Result.WRONG_STATE
 		Action.INSTALL, Action.REMOVE:
-			if not _in_reach(actor, socket.global_position):
+			if (
+				slot_index < 0
+				or slot_index >= _sockets.size()
+				or not _in_reach(actor, _sockets[slot_index].global_position)
+			):
 				return Result.OUT_OF_REACH
-			return _check_socket(peer, action, piece)
+			return _check_socket(peer, action, piece, slot_index)
 	return Result.WRONG_STATE
 
 
@@ -153,14 +162,14 @@ func _check_pickup(actor: Character, peer: int, piece: Carryable) -> Result:
 	return Result.OK if _in_reach(actor, piece.global_position) else Result.OUT_OF_REACH
 
 
-func _check_socket(peer: int, action: Action, piece: Wheel) -> Result:
+func _check_socket(peer: int, action: Action, piece: Wheel, slot_index: int) -> Result:
 	if action == Action.INSTALL:
 		if _held(peer) != piece:
 			return Result.WRONG_STATE
 		if piece.fit != SLOT_FIT:
 			return Result.WRONG_FIT
-		return Result.OK if _installed() == null else Result.OCCUPIED
-	if piece.location != Wheel.Location.INSTALLED:
+		return Result.OK if _installed(slot_index) == null else Result.OCCUPIED
+	if piece.location != Wheel.Location.INSTALLED or piece.installed_slot != slot_index:
 		return Result.WRONG_STATE
 	return Result.HAND_FULL if _hand_full(peer) else Result.OK
 
@@ -191,9 +200,9 @@ func _held(peer: int) -> Wheel:
 	return null
 
 
-func _installed() -> Wheel:
+func _installed(slot_index := 0) -> Wheel:
 	for piece: Wheel in _parts.values():
-		if piece.location == Wheel.Location.INSTALLED:
+		if piece.location == Wheel.Location.INSTALLED and piece.installed_slot == slot_index:
 			return piece
 	return null
 
@@ -286,15 +295,27 @@ func _safe_spawn(piece: Carryable) -> Transform3D:
 
 
 func _refresh_socket() -> void:
-	var mounted := _installed()
-	socket.wheel_friction_slip = mounted.tire_grip if mounted != null else _default_grip
-	seats.vehicle.required_wheel_installed = mounted != null
-	slot_label.text = "R1 · %s" % (mounted.variant_name if mounted != null else "roda compatível")
+	var complete := true
+	for slot_index in _sockets.size():
+		var mounted := _installed(slot_index)
+		_sockets[slot_index].wheel_friction_slip = mounted.tire_grip if mounted != null else _default_grips[slot_index]
+		complete = complete and mounted != null
+	seats.vehicle.required_wheel_installed = complete
+	var primary := _installed()
+	slot_label.text = "R1 · %s" % (primary.variant_name if primary != null else "roda compatível")
+
+
+func _mount_starting_wheels() -> void:
+	for piece: Wheel in _parts.values():
+		var slot_index := piece.initial_slot
+		if slot_index >= 0 and slot_index < _sockets.size() and _installed(slot_index) == null:
+			piece.mount(slot_index, _sockets[slot_index].global_transform)
 
 
 func _reset_parts() -> void:
 	for piece: Wheel in _parts.values():
 		piece.reset_to_spawn()
+	_mount_starting_wheels()
 	_pending_keys.clear()
 	_pending_actions.clear()
 	_drop_reservations.clear()
@@ -371,26 +392,26 @@ func _perform_key(actor: Character, key: Key) -> void:
 	_submit_action(action, piece_id)
 
 
-func _submit_action(action: Action, id: StringName) -> void:
+func _submit_action(action: Action, id: StringName, slot_index := 0) -> void:
 	var expected: int = _part_versions.get(id, 0)
 	if multiplayer.is_server():
-		_enqueue(multiplayer.get_unique_id(), action, id, expected)
+		_enqueue(multiplayer.get_unique_id(), action, id, expected, slot_index)
 	elif _has_snapshot:
-		_request_action.rpc_id(1, action, id, expected)
+		_request_action.rpc_id(1, action, id, expected, slot_index)
 	else:
 		_receive_result(Result.HOST_ONLY)
 
 
 @rpc("any_peer", "reliable")
-func _request_action(action: int, id: StringName, expected: int) -> void:
+func _request_action(action: int, id: StringName, expected: int, slot_index: int) -> void:
 	if multiplayer.is_server():
-		_enqueue(multiplayer.get_remote_sender_id(), action, id, expected)
+		_enqueue(multiplayer.get_remote_sender_id(), action, id, expected, slot_index)
 
 
-func _enqueue(peer: int, action: int, id: StringName, expected: int) -> void:
+func _enqueue(peer: int, action: int, id: StringName, expected: int, slot_index := 0) -> void:
 	if peer <= 0 or not _parts.has(id) or action < Action.PICK_UP or action > Action.REMOVE or expected < 0:
 		return
-	_queue_request({"peer": peer, "action": action, "id": id, "expected": expected})
+	_queue_request({"peer": peer, "action": action, "id": id, "expected": expected, "slot": slot_index})
 
 
 func _queue_request(request: Dictionary) -> void:
@@ -409,7 +430,7 @@ func _handle_request(request: Dictionary) -> void:
 		return
 	var result := Result.STALE
 	if request.expected == _part_versions[request.id]:
-		result = apply_action(actor, request.action, request.id)
+		result = apply_action(actor, request.action, request.id, request.slot)
 	if peer == 1:
 		_receive_result(result)
 	elif peer in multiplayer.get_peers():
@@ -419,6 +440,8 @@ func _handle_request(request: Dictionary) -> void:
 @rpc("authority", "reliable")
 func _receive_result(result: int) -> void:
 	_notice = MESSAGES[result]
+	if _sockets.size() > 1:
+		_notice = _notice.replace("encaixe R1", "encaixe")
 	_notice_until = Time.get_ticks_msec() + 1800
 
 
@@ -443,6 +466,7 @@ func _snapshot() -> Array[Dictionary]:
 					"id": piece.piece_id,
 					"location": piece.location,
 					"holder": piece.holder_peer,
+					"slot": piece.installed_slot,
 					"pose": ground_pose,
 					"version": _part_versions[piece.piece_id],
 				}
@@ -467,7 +491,10 @@ func _receive_snapshot(version: int, records: Array[Dictionary]) -> void:
 		if not is_instance_valid(piece):
 			continue
 		var pose: Transform3D = record.pose if record.location == Wheel.Location.GROUND else piece.global_transform
-		piece.place(record.location, pose, record.holder)
+		if record.location == Wheel.Location.INSTALLED:
+			piece.mount(record.slot, _sockets[record.slot].global_transform)
+		else:
+			piece.place(record.location, pose, record.holder)
 		_part_versions[piece.piece_id] = record.version
 	_refresh_socket()
 
@@ -503,7 +530,7 @@ func _process(_delta: float) -> void:
 		if not waiting and holder != null:
 			piece.global_transform = _grip_pose(holder)
 		elif piece.location == Wheel.Location.INSTALLED:
-			piece.global_transform = socket.global_transform
+			piece.global_transform = _sockets[piece.installed_slot].global_transform
 
 	var local := _actor(multiplayer.get_unique_id())
 	_hud.visible = local != null and not get_parent().is_camera_input_blocked()

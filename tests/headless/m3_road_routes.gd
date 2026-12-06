@@ -87,13 +87,13 @@ func _start_trip() -> bool:
 	_yard._update_interaction_hint()
 	var prompt_hidden_in_menu: bool = _yard.controls_hint.is_empty()
 	_level.main_menu.hide_menu()
-	await _press_interaction(KEY_R, "R · Pegar roda Aderente")
+	await _press_interaction(KEY_R, "R · Pegar roda Asfalto")
 	if not _check(
 		_yard._held(1) == wheel and prompt_hidden_in_menu, "R picks up the garage wheel after closing the menu"
 	):
 		return false
 	_player.global_position = _seats.vehicle.to_global(Vector3(-1.75, -0.34, 1.12))
-	await _press_interaction(KEY_R, "R · Instalar roda Aderente")
+	await _press_interaction(KEY_R, "R · Instalar roda Asfalto")
 	if not _check(_yard._installed() == wheel, "R installs the held wheel"):
 		return false
 	return await _board_driver()
@@ -277,7 +277,7 @@ func _refuel(arrival_fuel: float) -> bool:
 func _replace_wheel(spare: StringName) -> bool:
 	var old_wheel: Node3D = _yard._parts[TIRE_ID]
 	_player.global_position = _yard.socket.global_position + Vector3(-0.9, -0.22, 0)
-	await _press_interaction(KEY_R, "R · Remover roda Aderente")
+	await _press_interaction(KEY_R, "R · Remover roda Asfalto")
 	if not _check(_yard._held(1) == old_wheel, "R removes the installed wheel"):
 		return false
 	await _press_interaction(KEY_X, "X · Soltar roda")
@@ -388,7 +388,7 @@ func _check_result() -> bool:
 		(
 			result.elapsed_msec > 0
 			and result.fuel_liters == tank.level_liters
-			and result.wheel == _yard._installed().variant_name
+			and result.wheel == _yard.wheel_setup_text()
 		),
 		"arrival records real time, fuel and the mounted wheel",
 	):

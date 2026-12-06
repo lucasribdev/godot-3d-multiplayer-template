@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_modular_wheel.tscn" id="1_base"]
+
+[sub_resource type="StandardMaterial3D" id="Material_band"]
+albedo_color = Color(0.74, 0.29, 0.09, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="Mesh_band"]
+material = SubResource("Material_band")
+top_radius = 0.393
+bottom_radius = 0.393
+height = 0.08
+radial_segments = 20
+rings = 1
+
+[node name="RoadTripAllTerrainWheel" instance=ExtResource("1_base")]
+variant_name = "Todo Terreno"
+tire_grip = 1.65
+loose_grip = 3.8
+
+[node name="TreadBand" type="MeshInstance3D" parent="."]
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("Mesh_band")
