@@ -1,8 +1,9 @@
 extends "res://scripts/vehicles/fuel_yard.gd"
 
 const SURFACE_EDGE_BLEND := 1.0
+const SerraTerrain := preload("res://scripts/level/serra_terrain.gd")
 
-@export var loose_surface: CSGPolygon3D
+@export var loose_surface: SerraTerrain
 @export var additional_slot_labels: Array[Label3D] = []
 
 @export var finish_marker: Marker3D
@@ -379,8 +380,8 @@ func _loose_surface_weight(contact: Vector3) -> float:
 	if loose_surface == null:
 		return 0.0
 	var local := loose_surface.to_local(contact)
-	var point := Vector2(local.x, local.y)
-	var polygon := loose_surface.polygon
+	var point := Vector2(local.x, local.z)
+	var polygon := loose_surface.footprint
 	if not Geometry2D.is_point_in_polygon(point, polygon):
 		return 0.0
 	var distance := SURFACE_EDGE_BLEND

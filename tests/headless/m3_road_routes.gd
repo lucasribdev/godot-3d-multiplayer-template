@@ -13,6 +13,9 @@ var _seats: VehicleSeats
 var _road: Node3D
 var _player: Character
 var _start_tick: int
+var _station_tick: int
+var _high_point: float
+var _contact_grip_confirmed: bool
 var _split_tick: int
 var _merge_tick: int
 var _split_entry: Vector4
@@ -43,8 +46,11 @@ func _run() -> void:
 		for terrain_count: int in [0, 2, 4]:
 			if not await _drive_route(branch, terrain_count):
 				return
-			if branch == "Dirt" and terrain_count == 0 and not await _check_recovery():
-				return
+			if branch == "Dirt" and terrain_count == 0:
+				if not await _check_turnaround() or not await _check_recovery():
+					return
+				if not await _check_surface_border():
+					return
 			var main_menu_button: Button = _level.pause_menu.get_node("Overlay/Panel/MarginContainer/Buttons/MainMenu")
 			main_menu_button.pressed.emit()
 			await _tree.process_frame
@@ -174,8 +180,11 @@ func _board_driver() -> bool:
 
 func _drive_route(branch: String, terrain_count: int) -> bool:
 	_start_tick = Engine.get_physics_frames()
+	_station_tick = -1
 	_split_tick = -1
 	_merge_tick = -1
+	_high_point = 0.0
+	_contact_grip_confirmed = false
 	if not await _start_trip() or not _check_layout():
 		return false
 	var car := _seats.vehicle
@@ -189,9 +198,11 @@ func _drive_route(branch: String, terrain_count: int) -> bool:
 	for _tick in 3600:
 		var position := car.global_position
 		_measure_route(car, fork, merge)
+		_observe_surface(car, branch)
 		length += position.distance_to(previous)
 		previous = position
 		if not _yard.refueled and position.z >= 51.0:
+			_station_tick = Engine.get_physics_frames()
 			if not await _service_station(terrain_count):
 				return false
 		var offset := route[index] - position
@@ -225,6 +236,19 @@ func _measure_route(car: Vehicle, fork: Marker3D, merge: Marker3D) -> void:
 		_split_fuel = car.fuel_tank.level_liters
 	if _merge_tick < 0 and merge.to_local(car.global_position).z >= 0.0:
 		_merge_tick = Engine.get_physics_frames()
+
+
+func _observe_surface(car: Vehicle, branch: String) -> void:
+	_high_point = maxf(_high_point, car.global_position.y)
+	if _contact_grip_confirmed or car.global_position.z < 103.0 or car.global_position.z > 113.0:
+		return
+	for index in _yard._sockets.size():
+		var socket := _yard._sockets[index]
+		var wheel := _yard._installed(index)
+		var expected := wheel.loose_grip if branch == "Dirt" else wheel.tire_grip
+		if not socket.is_in_contact() or not is_equal_approx(socket.wheel_friction_slip, expected):
+			return
+	_contact_grip_confirmed = true
 
 
 func _service_station(terrain_count: int) -> bool:
@@ -378,7 +402,13 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 	var parking_valid := absf(car.global_position.x) < 3.5 and car.global_position.z >= 159.5 and _yard.completed
 	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "park at the common finish without recovery"):
 		return false
-	if not _check_result():
+	if (
+		not _check_result()
+		or not _check(
+			_contact_grip_confirmed and (_high_point > 3.1 if branch == "Dirt" else _high_point < 1.0),
+			"all four contacts applied the expected grip on %s (chassis reached %.2f m)" % [branch, _high_point],
+		)
+	):
 		return false
 	_print_route_measurement(branch)
 	_seats.request_exit()
@@ -397,18 +427,26 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 
 func _print_route_measurement(branch: String) -> void:
 	var hz := float(Engine.physics_ticks_per_second)
+	var arrival := Engine.get_physics_frames()
 	print(
 		(
-			"P1 %s %s | segment %.3f s | full %.3f s | entry x/z/yaw/speed %s | entry %.4f L"
+			(
+				"SERRA %s %s | garagem-posto %.3f s | posto-bifurcação %.3f s | ramal %.3f s | "
+				+ "convergência-pátio %.3f s | total %.3f s | altura %.2f m | entrada %s %.4f L"
+			)
 			% [
 				branch,
 				_yard._result.wheel,
+				(_station_tick - _start_tick) / hz,
+				(_split_tick - _station_tick) / hz,
 				(_merge_tick - _split_tick) / hz,
-				(Engine.get_physics_frames() - _start_tick) / hz,
+				(arrival - _merge_tick) / hz,
+				(arrival - _start_tick) / hz,
+				_high_point,
 				_split_entry,
 				_split_fuel,
 			]
-		),
+		)
 	)
 
 
@@ -432,12 +470,93 @@ func _check_result() -> bool:
 	)
 
 
+func _check_turnaround() -> bool:
+	if not await _board_driver():
+		return false
+	var car := _seats.vehicle
+	var bay: Marker3D = _road.get_node("Anchors/DirtTurnaround")
+	var approach := Vector3(-7.0, 0.62, 75.0)
+	var heading := approach.direction_to(Vector3(bay.global_position.x, approach.y, bay.global_position.z))
+	_seats._drive.teleport(Transform3D(Basis.looking_at(heading, Vector3.UP, true), approach))
+	await _tree.physics_frame
+	for _tick in 260:
+		if car.global_position.distance_to(bay.global_position) < 1.8:
+			break
+		_steer_toward(car, bay.global_position)
+		await _tree.physics_frame
+	_release_drive()
+	Input.action_press("jump")
+	var stopped := await _parked()
+	Input.action_release("jump")
+	if not _check(
+		stopped and car.global_position.distance_to(bay.global_position) < 2.2 and car.global_position.y < 0.8,
+		"driver reached the flat retreat bay before the climb",
+	):
+		return false
+	Input.action_press("move_backward")
+	for _tick in 260:
+		if car.global_position.distance_to(approach) < 2.2:
+			break
+		await _tree.physics_frame
+	Input.action_release("move_backward")
+	Input.action_press("jump")
+	stopped = await _parked()
+	Input.action_release("jump")
+	_seats.request_exit()
+	for _tick in 50:
+		if not _player.is_in_vehicle:
+			break
+		await _tree.physics_frame
+	if _check(
+		stopped and not _player.is_in_vehicle and car.global_position.distance_to(approach) < 3.0,
+		"driver reversed out to the dirt entrance and could exit normally",
+	):
+		print("PASS retreat | drive to the bay, stop and reverse to the dirt entrance")
+		return true
+	return false
+
+
+func _check_surface_border() -> bool:
+	var car := _seats.vehicle
+	_seats._drive.teleport(Transform3D(Basis.IDENTITY, Vector3(-11.2, 0.56, 86.0)))
+	for _tick in 35:
+		await _tree.physics_frame
+	var grip := PackedFloat32Array()
+	var contacts := 0
+	for socket: VehicleWheel3D in _yard._sockets:
+		grip.append(socket.wheel_friction_slip)
+		contacts += int(socket.is_in_contact())
+	if _check(
+		contacts == 4 and grip[0] > 2.9 and grip[2] > 2.9 and grip[1] < 1.4 and grip[3] < 1.4,
+		"four tire contacts span firm ground and mud at the same time: %s" % str(grip),
+	):
+		print("PASS surface boundary | all four contacts | R1–R4 grip %s" % str(grip))
+		return true
+	return false
+
+
 func _check_recovery() -> bool:
 	if not await _board_driver():
 		return false
 	var recovery_epoch: int = _seats._drive._pose_epoch
 	var wheel: Node3D = _yard._parts[TERRAIN_PREFIX + "1"]
-	var outside := Vector3(55.0, -10.0, 180.0)
+	var apron := Vector3(0.0, 0.56, 179.0)
+	wheel.global_position = apron + Vector3(1.9, -0.06, 0.0)
+	_yard.can.global_position = apron + Vector3(-2.0, -0.35, 0.0)
+	_seats._drive.teleport(Transform3D(Basis.IDENTITY, apron))
+	for _step in 30:
+		await _tree.physics_frame
+	if not _check(
+		(
+			_player.is_in_vehicle
+			and _seats.vehicle.global_position.z > 177.0
+			and wheel.global_position.z > 177.0
+			and _yard.can.global_position.z > 177.0
+		),
+		"new apron is in bounds for the occupied wagon, wheel and can",
+	):
+		return false
+	var outside := Vector3(0.0, 0.56, 190.0)
 	wheel.global_position = outside
 	_yard.can.global_position = outside
 	_seats._drive.teleport(Transform3D(Basis.IDENTITY, outside))
@@ -474,28 +593,28 @@ func _waypoints(branch: String) -> Array[Vector3]:
 
 func _check_layout() -> bool:
 	var asphalt := _road.get_node("Surfaces/LongAsphalt") as CSGPolygon3D
-	var dirt := _road.get_node("Surfaces/ShortDirt") as CSGPolygon3D
+	var dirt := _yard.loose_surface
 	if not _check(
-		not asphalt.get_meshes().is_empty() and not dirt.get_meshes().is_empty() and asphalt.material != dirt.material,
+		not asphalt.get_meshes().is_empty() and asphalt.material != dirt.mud and dirt.footprint.size() >= 6,
 		"distinct asphalt and dirt mesh materials",
 	):
 		return false
 	var roadbed := _road.get_node("Ground/Roadbed")
-	# A diagonal arena wall originally occupied this coordinate.
 	var old_wall := _ray(Vector3(16, 6, 16), Vector3(16, -2, 16))
 	var garage := _ray(Vector3(0, 6, -3), Vector3(0, 3, -3))
 	var pump := _ray(Vector3(10.6, 2.6, 55.4), Vector3(10.6, 0.2, 55.4))
-	var median := _ray(Vector3(6, 4, 105), Vector3(6, -1, 105))
-	var boundary := _ray(Vector3(-36, 0.5, 106), Vector3(-39, 0.5, 106))
+	var ridge := _ray(Vector3(1.9, 10, 111), Vector3(1.9, -1, 111))
+	var boundary := _ray(Vector3(0, 0.5, 186), Vector3(0, 0.5, 190))
 	return _check(
 		(
 			old_wall.get("collider") == roadbed
 			and garage.get("collider") == _road.get_node("Garage/GarageRoof")
 			and pump.get("collider") == _road.get_node("Station/OldPump")
-			and median.get("collider") == _road.get_node("Median/MedianCore")
-			and boundary.get("collider") == _road.get_node("Ground/WestLimit")
+			and ridge.get("collider") == dirt
+			and ridge.position.y > 6.0
+			and boundary.get("collider") == _road.get_node("Ground/NorthLimit")
 		),
-		"continuous roadbed and solid garage, pump, median and boundary",
+		"continuous roadbed and solid garage, pump, ridge and new north boundary",
 	)
 
 
