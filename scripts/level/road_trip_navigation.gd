@@ -43,7 +43,9 @@ func _process(delta: float) -> void:
 	var active: bool = available and not get_parent().is_camera_input_blocked()
 	_update_trip_ui(player if active else null)
 	_controls.visible = active
-	_controls.text = "M · Fechar mapa     N · Rádio" if _map.visible else "M · Mapa     N · Rádio"
+	_controls.text = "N · Rádio"
+	if _yard.map_collected:
+		_controls.text = ("M · Fechar mapa" if _map.visible else "M · Mapa") + "     " + _controls.text
 	_caption_remaining = maxf(0.0, _caption_remaining - delta)
 	_caption.get_parent().visible = active and _caption_remaining > 0.0
 	if not active:
@@ -141,6 +143,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.physical_keycode:
 		KEY_M:
+			if not _yard.map_collected:
+				return
 			_map.visible = not _map.visible
 			if _map.visible:
 				var seat: int = get_parent().vehicle_seats.seat_of(multiplayer.get_unique_id())

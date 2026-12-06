@@ -252,6 +252,12 @@ func _observe_swap() -> bool:
 
 
 func _drive_together() -> bool:
+	if not await _contest_map_as_host():
+		return false
+	return await _drive_with_map()
+
+
+func _drive_with_map() -> bool:
 	var wheel: Node3D = _yard._parts[TIRE_ID]
 	if (
 		not await _wait_for_interaction_pose(wheel, "garage-wheel")
@@ -263,7 +269,7 @@ func _drive_together() -> bool:
 		"remote wheel installation and boarding",
 	):
 		return false
-	if not await _board(0) or not await _drive_leg(_route_points(["Approach"]).slice(0, 4), 7.0):
+	if not await _board(0, false) or not await _drive_leg(_route_points(["Approach"]).slice(0, 4), 7.0):
 		return false
 	_mark("duo-station")
 	if not await _wait_for_interaction_pose(_yard.can, "station-can"):
@@ -271,6 +277,61 @@ func _drive_together() -> bool:
 	if not await _wait_for_interaction_pose(_yard.filler, "fuel-filler"):
 		return false
 	return await _finish_together()
+
+
+func _contest_map_as_host() -> bool:
+	var player := _yard._actor(1)
+	player.global_position = _yard.workshop_map.global_position + Vector3(-0.65, -0.85, 1.05)
+	if not await _wait(_map_contenders_in_range, "both contenders reached the paper"):
+		return false
+	_mark("map-start")
+	_press_interaction(KEY_R)
+	if not await _wait(
+		func(): return _flag("map-client-result") and _yard.map_collected, "both peers resolved the pickup"
+	):
+		return false
+	var host_won := _yard._notice == Yard.MESSAGES[Yard.Result.MAP_COLLECTED]
+	var client_won := FileAccess.get_file_as_string(_control.path_join("map-client-result")) == "won"
+	var map: TextureRect = _level.get_node("Navigation/HUD/Map")
+	_press_interaction(KEY_M)
+	if not _check(host_won != client_won and map.visible, "one winner and the host can open the shared map"):
+		return false
+	_press_interaction(KEY_M)
+	_mark("map-resolved")
+	print("SMOKE one confirmed paper pickup and shared map access")
+	return true
+
+
+func _map_contenders_in_range() -> bool:
+	if not _flag("map-client-ready"):
+		return false
+	for id in multiplayer.get_peers():
+		var actor := _yard._actor(id)
+		if actor != null and _yard._map_in_reach(actor):
+			return true
+	return false
+
+
+func _contest_map_as_client() -> bool:
+	var map: TextureRect = _level.get_node("Navigation/HUD/Map")
+	_press_interaction(KEY_M)
+	_yard._request_map_pickup.rpc_id(1)
+	await _tree.create_timer(0.3).timeout
+	if not _check(not map.visible and not _yard.map_collected, "M and an out-of-range request leave the paper locked"):
+		return false
+	var actor := _yard._actor(_local_peer)
+	actor.global_position = _yard.workshop_map.global_position + Vector3(0.65, -0.85, 1.05)
+	_mark("map-client-ready")
+	if not await _wait(func(): return _flag("map-start"), "both have a chance to collect"):
+		return false
+	_yard._request_map_pickup.rpc_id(1)
+	if not await _wait(
+		func(): return _yard.map_collected and not _yard.workshop_map.visible, "paper disappeared on client"
+	):
+		return false
+	await _tree.create_timer(0.2).timeout
+	_mark("map-client-result", "won" if _yard._notice == Yard.MESSAGES[Yard.Result.MAP_COLLECTED] else "shared")
+	return await _wait(func(): return _flag("map-resolved"), "host verified the single pickup")
 
 
 func _finish_together() -> bool:
@@ -295,7 +356,7 @@ func _finish_together() -> bool:
 
 
 func _service_as_client() -> bool:
-	if not await _install_from_client() or not await _board(1, false):
+	if not await _contest_map_as_client() or not await _install_from_client() or not await _board(1, false):
 		return false
 	if not await _wait(func(): return _flag("duo-station"), "journey reached station", 15000):
 		return false
@@ -312,7 +373,13 @@ func _service_as_client() -> bool:
 func _check_late_result() -> bool:
 	if not await _wait(func(): return not _level.main_menu.is_menu_visible(), "late client registered"):
 		return false
-	return await _check_copied_result("late-result", 6500)
+	var map: TextureRect = _level.get_node("Navigation/HUD/Map")
+	if not await _wait(
+		func(): return _yard.map_collected and not _yard.workshop_map.visible, "late joiner got the map"
+	):
+		return false
+	_press_interaction(KEY_M)
+	return await _check_copied_result("late-result", 6500, map)
 
 
 func _check_copied_result(acknowledgment: String, timeout_ms: int, map: TextureRect = null) -> bool:

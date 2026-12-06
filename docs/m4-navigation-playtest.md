@@ -1,8 +1,6 @@
 # M4 · Navegação de papel na bifurcação
 
-Use a mesma build em todos os PCs e entre pela opção **Host** ou **Join** do RoadTrip. **M** abre e fecha o
-mapa de papel. **N** repete o rádio. **V** alterna a câmera. Todos podem consultar
-o papel. Use voz já disponível ao grupo em coop. A versão do teste não grava voz.
+Use a mesma build em todos os PCs e entre pela opção **Host** ou **Join** do RoadTrip. Aproxime-se da bancada da garagem e pressione **R** para pegar o papel. A coleta libera **M** para abrir e fechar o mapa para todo o grupo, inclusive para quem chegar depois. **N** repete o rádio. **V** alterna a câmera. Use voz já disponível ao grupo em coop. A versão do teste não grava voz.
 
 Mantenha duas sessões solo, duas em dupla e duas em quarteto. Diga somente
 “Preparem o carro e sigam a transmissão”. Não diga a saída esperada, nem

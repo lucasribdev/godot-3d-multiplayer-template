@@ -117,10 +117,11 @@ text = "Bocal · R"
 recovery_origin = NodePath("../Environment/RoadTrip")
 recovery_bounds = AABB(-38, -6, -20, 76, 31, 194)
 
-[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker")]
+[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "workshop_map")]
 script = ExtResource("7_journey")
 controls_hint = ""
 finish_marker = NodePath("../Environment/RoadTrip/Anchors/Finish")
+workshop_map = NodePath("../Environment/RoadTrip/Landmarks/WorkshopMap")
 arena = NodePath("../Environment/RoadTrip")
 arena_bounds = AABB(-38, -6, -20, 76, 31, 194)
 

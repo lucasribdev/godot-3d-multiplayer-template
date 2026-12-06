@@ -21,6 +21,7 @@ enum Result {
 	TRUNK_CHANGED,
 	TRUNK_STORED,
 	TRUNK_TAKEN,
+	MAP_COLLECTED,
 }
 
 const Carryable := preload("res://scripts/vehicles/yard_carryable.gd")
@@ -50,6 +51,7 @@ const MESSAGES := {
 	Result.TRUNK_CHANGED: "O porta-malas mudou. Tente novamente.",
 	Result.TRUNK_STORED: "Objeto guardado no porta-malas.",
 	Result.TRUNK_TAKEN: "Objeto retirado do porta-malas.",
+	Result.MAP_COLLECTED: "Mapa disponível para o grupo. Consulte com M.",
 }
 
 @export var seats: VehicleSeats
