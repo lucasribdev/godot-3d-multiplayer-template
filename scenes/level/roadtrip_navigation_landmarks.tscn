@@ -149,11 +149,33 @@ height = 2.0
 radial_segments = 9
 rings = 4
 
+[sub_resource type="BoxMesh" id="RepeaterCabinet"]
+material = SubResource("TankLid")
+size = Vector3(1.18, 1.35, 0.72)
+
+[sub_resource type="BoxShape3D" id="RepeaterCabinetShape"]
+size = Vector3(1.18, 1.35, 0.72)
+
+[sub_resource type="BoxMesh" id="RepeaterCap"]
+material = SubResource("Concrete")
+size = Vector3(1.42, 0.11, 0.91)
+
+[sub_resource type="CylinderMesh" id="RepeaterPole"]
+material = SubResource("Concrete")
+top_radius = 0.054
+bottom_radius = 0.087
+height = 5.0
+radial_segments = 8
+
+[sub_resource type="BoxMesh" id="RepeaterAerial"]
+material = SubResource("TankBlue")
+size = Vector3(1.26, 0.095, 0.095)
+
 [node name="NavigationLandmarks" type="Node3D"]
 
 [node name="WaterTower" type="Node3D" parent="."]
-position = Vector3(3, 0, 112)
-scale = Vector3(1.24, 1.24, 1.24)
+position = Vector3(-13.8, 0, 158)
+scale = Vector3(1.35, 1.72, 1.35)
 
 [node name="Hill" type="MeshInstance3D" parent="WaterTower"]
 position = Vector3(0, 0.84, 0)
@@ -212,9 +234,45 @@ rotation_degrees = Vector3(-41, 0, 0)
 mesh = SubResource("Brace")
 
 [node name="Footpath" type="MeshInstance3D" parent="."]
-position = Vector3(-2.4, 0.083, 111.4)
-rotation_degrees = Vector3(0, 12, 0)
+position = Vector3(-6.3, 0.05, 170)
+rotation_degrees = Vector3(0, 0, 0)
 mesh = SubResource("Footpath")
+
+[node name="Repeater" type="Node3D" parent="."]
+position = Vector3(-7.2, 0, 170)
+
+[node name="Cabinet" type="StaticBody3D" parent="Repeater"]
+position = Vector3(0, 0.69, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Repeater/Cabinet"]
+mesh = SubResource("RepeaterCabinet")
+
+[node name="Collision" type="CollisionShape3D" parent="Repeater/Cabinet"]
+shape = SubResource("RepeaterCabinetShape")
+
+[node name="Roof" type="MeshInstance3D" parent="Repeater"]
+position = Vector3(0, 1.4, 0)
+mesh = SubResource("RepeaterCap")
+
+[node name="Mast" type="MeshInstance3D" parent="Repeater"]
+position = Vector3(-0.8, 2.5, 0.48)
+mesh = SubResource("RepeaterPole")
+
+[node name="Antenna" type="MeshInstance3D" parent="Repeater"]
+position = Vector3(-0.8, 4.55, 0.48)
+rotation_degrees = Vector3(0, 24, 0)
+mesh = SubResource("RepeaterAerial")
+
+[node name="Sign" type="Label3D" parent="Repeater"]
+position = Vector3(0.0, 1.61, -0.43)
+billboard = 1
+modulate = Color(1, 0.92, 0.72, 1)
+outline_size = 8
+font_size = 32
+pixel_size = 0.009
+text = "REPETIDOR"
 
 [node name="GarageRadio" type="Node3D" parent="."]
 position = Vector3(-7.05, 1.1, -6.55)
@@ -278,19 +336,19 @@ cast_shadow = 0
 mesh = SubResource("BenchMap")
 
 [node name="DistantRidgeWest" type="MeshInstance3D" parent="."]
-position = Vector3(-42, 0, 197)
+position = Vector3(-42, 0, 213)
 rotation_degrees = Vector3(0, 12, 0)
 scale = Vector3(40, 17, 18)
 mesh = SubResource("DistantRidge")
 
 [node name="DistantRidgeCenter" type="MeshInstance3D" parent="."]
-position = Vector3(1, 0, 210)
+position = Vector3(1, 0, 224)
 rotation_degrees = Vector3(0, -12, 0)
 scale = Vector3(35, 12, 24)
 mesh = SubResource("DistantRidge")
 
 [node name="DistantRidgeEast" type="MeshInstance3D" parent="."]
-position = Vector3(44, 0, 198)
+position = Vector3(44, 0, 214)
 rotation_degrees = Vector3(0, -24, 0)
 scale = Vector3(42, 20, 20)
 mesh = SubResource("DistantRidge")

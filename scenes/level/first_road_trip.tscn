@@ -120,7 +120,7 @@ text = "Bocal · R"
 
 [node name="VehicleSeats" parent="." node_paths=PackedStringArray("recovery_origin")]
 recovery_origin = NodePath("../Environment/RoadTrip")
-recovery_bounds = AABB(-38, -6, -20, 76, 31, 194)
+recovery_bounds = AABB(-38, -6, -20, 76, 31, 208)
 
 [node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "workshop_map", "loose_surface", "additional_sockets", "additional_slot_labels")]
 script = ExtResource("7_journey")
@@ -131,7 +131,7 @@ loose_surface = NodePath("../Environment/RoadTrip/Surfaces/ShortDirt")
 additional_sockets = [NodePath("../Environment/Vehicle/FrontLeft"), NodePath("../Environment/Vehicle/RearRight"), NodePath("../Environment/Vehicle/RearLeft")]
 additional_slot_labels = [NodePath("../Environment/Vehicle/SocketLabel2"), NodePath("../Environment/Vehicle/SocketLabel3"), NodePath("../Environment/Vehicle/SocketLabel4")]
 arena = NodePath("../Environment/RoadTrip")
-arena_bounds = AABB(-38, -6, -20, 76, 31, 194)
+arena_bounds = AABB(-38, -6, -20, 76, 31, 208)
 
 [node name="LooseWheel" parent="WheelYard/Parts"]
 position = Vector3(-3.25, 0.43, 1.55)

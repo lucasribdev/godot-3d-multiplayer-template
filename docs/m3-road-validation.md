@@ -1,9 +1,9 @@
-# Primeira viagem da garagem ao marco
+# Primeira viagem da garagem ao repetidor
 
 1. Execute o projeto com F5 no Godot 4.7-stable. Use **Hospedar** para jogar solo ou abrir uma partida. Os clientes usam **Entrar** com o endereço do anfitrião e, quando necessário, `:porta`. O anfitrião continua ouvindo UDP 8080.
 2. Hospede. O painel de ação à esquerda mostra o que está ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue o mapa de papel na bancada com R para liberar M para o grupo. Pegue a roda Asfalto solta com R, aproxime-se do R1 dianteiro direito e pressione R de novo. As outras três já estão montadas. A perua só tem tração com os quatro encaixes ocupados. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
 3. Pare na vaga sob a cobertura âmbar do posto. A pé, use R para pegar o galão sob a placa **GALÃO** e R de novo junto ao bocal da perua parada. A troca de rodas é opcional. Para trocar, libere a mão com X, retire com R a roda do encaixe escolhido e use X na área **RODAS RETIRADAS** para deixá-la acessível. Na fileira **RODAS · TODO TERRENO**, use R para pegar uma das quatro e instale-a com R no encaixe vazio. Saia com quatro Asfalto, quatro Todo Terreno ou uma mistura. Em dupla, uma pessoa pode abastecer enquanto a outra cuida das rodas.
-4. Depois do posto, siga pela faixa escura marcada **ASFALTO** para a volta mais longa ou pela saída **TERRA** para o trecho curto. Asfalto tem mais aderência no seco e Todo Terreno no piso solto. A transição é calculada em cada roda. Um passageiro pode consultar o mapa com M e orientar enquanto o condutor mantém o controle. As rotas se encontram antes do **MARCO FINAL**. Passe sob o pórtico e pare na área pavimentada, com o condutor a bordo, quatro rodas montadas e o abastecimento feito.
+4. Na bifurcação, **ASFALTO · CONTORNO** leva para a esquerda e **BARRO · SUBIDA** para a direita. Antes da subida há um recuo à direita, marcado **RECUO / RETORNO**, para frear, manobrar e voltar ao posto ou tentar de novo. Asfalto tem mais aderência no seco e Todo Terreno no barro. Com o papel recolhido, M mostra a garagem, o posto, o recuo e a caixa-d’água azul, que fica junto à chegada. Um passageiro pode consultar o mapa enquanto o condutor mantém o controle. Após a convergência, passe sob a placa **PÁTIO DO REPETIDOR** e pare na área pavimentada com o condutor a bordo, quatro rodas montadas e o abastecimento feito.
 5. Todos os jogadores conectados precisam estar embarcados ou a pé na área de chegada. Essa área vai de 0 a 11 m depois do marco, até 4,8 m para cada lado e até 2 m de altura. Se alguém estiver fora, o jogo mostra **Aguardando o grupo**. A partida conclui quando a pessoa se aproxima, embarca ou desconecta, desde que as demais condições continuem válidas. Todos veem o mesmo tempo de viagem e a composição das rodas instaladas. A quantidade de combustível aparece apenas para quem está embarcado.
 6. Para encerrar a sessão, pressione Esc e escolha **Voltar ao menu**. A tela de **Hospedar** e **Entrar** reaparece. Se o anfitrião encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o anfitrião pode usar esse mesmo menu para recomeçar.
 
@@ -25,7 +25,7 @@ O caminho usa `godot/app_userdata` no Linux e `Godot/app_userdata` no Windows e
 macOS, sob a pasta de dados de cada plataforma. Os presets de exportação locais
 continuam sendo usados normalmente. [Caminhos de dados do Godot](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html)
 
-Use coordenadas locais de `Environment/RoadTrip`, com Y para cima e Z positivo saindo da garagem. A camada 2 contém o piso, as paredes e os obstáculos sólidos. A base de colisão é contínua e plana. As cores e marcações distinguem as superfícies nesta versão provisória.
+Use coordenadas locais de `Environment/RoadTrip`, com Y para cima e Z positivo saindo da garagem. A camada 2 contém o piso, as paredes e os obstáculos sólidos. A base de colisão é contínua. O asfalto contorna a encosta em piso plano. A faixa central de barro sobe fisicamente, e seu contorno também delimita a transição de aderência.
 
 | Ponto | Posição ou medida |
 | --- | --- |
@@ -35,10 +35,12 @@ Use coordenadas locais de `Environment/RoadTrip`, com Y para cima e Z positivo s
 | `Anchors/StationParking` | (6,2, 0,56, 53,8), orientado para +Z. Largura livre de cerca de 6,7 m entre os postes. |
 | `Anchors/FuelCanStart` | (8,9, 0,18, 55,7). O galão atual está em `WheelYard/FuelCan`. |
 | Bocal funcional | `Environment/Vehicle/FuelFiller`, posição local (−0,88, 0,43, −0,98) no chassi atual. Alcance de 2 m. A bomba antiga é um obstáculo fixo do cenário. |
-| Bifurcação e convergência | `Anchors/Fork` em Z = 66 m e `Anchors/Merge` em Z = 144 m. Asfalto com 8 m de largura e 96,3 m pelo eixo. Terra com 6,8 m de largura e 81,3 m pelo eixo. |
-| `Anchors/Finish` | (0, 0, 159,5). Pátio final de 22 × 22 m. |
+| Bifurcação e convergência | `Anchors/Fork` em Z = 66 m e `Anchors/Merge` em Z = 144 m. Asfalto com 8 m de largura e 96,3 m pelo eixo. Barro com 6,8 m de largura e 81,6 m pelo eixo, com ganho de 3 m de altura. |
+| `Anchors/DirtTurnaround` | (−15,5; 0,035; 79,5). Recuo antes da subida, com 11,2 × 11 m de piso plano. |
+| `Anchors/Finish` | (0; 0; 159,5). O pátio pavimentado tem 24 × 30 m. A zona de conclusão começa no pórtico. |
+| `Anchors/Repeater` | (−7,2; 0; 170), no armário com mastro ao fundo do pátio, ao lado da caixa-d’água azul. Marco físico para a #62. |
 | `Station/RemovedWheelArea` | (13,65, 0, 56,9). Faixas pintadas para deixar as rodas removidas com X. As quatro Todo Terreno ficam na fileira em Z = 58,95 m, fora da vaga. |
-| Recuperação | `VehicleSeats.recovery_origin` e `WheelYard.arena` apontam para `RoadTrip`. Os dois volumes usam X de −38 a 38 m, Z de −20 a 174 m e Y de −6 a 25 m. O veículo retorna à garagem e seus ocupantes desembarcam. A roda solta e o galão procuram espaço próximo dos respectivos pontos iniciais. |
+| Recuperação | `VehicleSeats.recovery_origin` e `WheelYard.arena` apontam para `RoadTrip`. Os dois volumes usam X de −38 a 38 m, Z de −20 a 188 m e Y de −6 a 25 m. O veículo retorna à garagem e seus ocupantes desembarcam. A roda solta e o galão procuram espaço próximo dos respectivos pontos iniciais. |
 
 A garagem reaproveita a caixa já atribuída em [assets/environment/ATTRIBUTIONS.md](../assets/environment/ATTRIBUTIONS.md). O painel da bomba do posto e as faixas do pórtico usam geometria original da cena. Os marcadores de chassi, roda e galão indicam as posições iniciais atuais. Ao trocar o veículo ou deslocar os recursos, ajuste os nós junto de seus marcadores. `Routes/Approach`, `Routes/Asphalt`, `Routes/Dirt` e `Routes/Arrival` guardam os eixos usados na prova automatizada.
 
@@ -60,6 +62,33 @@ e o volume do tanque e do galão. O cliente consulta o mapa durante o caminho
 e um terceiro processo recebe a montagem e o resultado ao entrar depois.
 As regressões também cobrem recuperação, interações bloqueadas por paredes,
 porta-malas, desembarque de quatro ocupantes e chegada em grupo.
+
+## Tempos de referência da serra (#61)
+
+Travessias solo a 60 passos de física por segundo com o mesmo controlador,
+alvo de 5,1 m/s e 0,6737 L ao cruzar a bifurcação. O tempo posto–bifurcação
+inclui abastecimento e as trocas executadas pela automação.
+
+| Rota e montagem | Garagem–posto | Posto–bifurcação | Bifurcação–convergência | Convergência–pátio | Total | Combustível na chegada |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Asfalto, 4 Asfalto | 12,05 s | 4,85 s | 19,27 s | 5,03 s | 41,20 s | 0,401 L |
+| Asfalto, mista | 12,05 s | 5,38 s | 19,23 s | 5,03 s | 41,70 s | 0,405 L |
+| Asfalto, 4 Todo Terreno | 12,05 s | 5,92 s | 19,23 s | 5,03 s | 42,23 s | 0,406 L |
+| Barro, 4 Asfalto | 12,05 s | 4,85 s | 15,45 s | 4,78 s | 37,13 s | 0,419 L |
+| Barro, mista | 12,05 s | 5,38 s | 15,43 s | 4,82 s | 37,68 s | 0,424 L |
+| Barro, 4 Todo Terreno | 12,05 s | 5,92 s | 15,42 s | 4,82 s | 38,20 s | 0,425 L |
+
+Na subida o chassi chegou a Y = 3,38 m. No asfalto ficou abaixo de Y = 0,47 m.
+A prova confere a aderência esperada de cada uma das quatro rodas em contato,
+a parada e ré no recuo e os limites de recuperação do pátio estendido.
+
+Para a primeira sessão humana, use Forward+, teclado e, em coop, duas
+máquinas. Comece na garagem e siga o mapa de papel. No posto, abasteça e
+compare as rotas primeiro com quatro Asfalto e depois com quatro Todo Terreno.
+Experimente frear na subida e retornar ao recuo. Registre separadamente o tempo
+até o posto, o tempo de abastecimento e troca, o ramal escolhido e a chegada.
+Anote quando percebeu a caixa-d’água e se identificou a próxima curva pela
+cabine. A sessão humana continua pendente. Os tempos acima são da automação.
 
 ## Medição histórica da bifurcação (#45)
 
