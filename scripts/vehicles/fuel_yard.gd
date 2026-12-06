@@ -127,9 +127,6 @@ func _submit_can_action(action: CanAction, target: FuelCan = null) -> void:
 		return
 	var peer := multiplayer.get_unique_id()
 	var item := _can_for_action(peer, action, target)
-	if item == null:
-		_receive_can_result(action, CanResult.WRONG_STATE)
-		return
 	_can_sequence += 1
 	var expected := _can_version(item)
 	if multiplayer.is_server():
@@ -141,7 +138,8 @@ func _submit_can_action(action: CanAction, target: FuelCan = null) -> void:
 func _can_for_action(peer: int, action: CanAction, target: FuelCan) -> FuelCan:
 	if target != null:
 		return target
-	return can if action == CanAction.PICK_UP else _held_can(peer)
+	var held := _held_can(peer)
+	return held if held != null and action != CanAction.PICK_UP else can
 
 
 @rpc("any_peer", "reliable")
@@ -202,8 +200,6 @@ func apply_can_action(actor: Character, action: CanAction, target: FuelCan = nul
 		return CanResult.ON_FOOT
 	var item := _can_for_action(peer, action, target)
 	var result := CanResult.WRONG_STATE
-	if item == null:
-		return result
 	if action == CanAction.PICK_UP:
 		result = _pick_up_can(actor, peer, item)
 	elif item == _held_can(peer):
