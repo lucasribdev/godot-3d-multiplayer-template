@@ -34,7 +34,7 @@ func _draw() -> void:
 	_draw_fuel(font)
 	if wheel_missing:
 		draw_circle(Vector2(139, 105), 4.0, AMBER, true, -1.0, true)
-		draw_string(font, Vector2(151, 110), "Sem roda dianteira", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, AMBER)
+		draw_string(font, Vector2(151, 110), "Roda faltando", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, AMBER)
 
 
 func _draw_speedometer(font: Font) -> void:

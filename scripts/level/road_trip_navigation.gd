@@ -26,6 +26,7 @@ var _caption_remaining := 0.0
 @onready var _radio: AudioStreamPlayer = $Radio
 @onready var _yard: Yard = $"../WheelYard"
 @onready var _socket_label: Label3D = $"../Environment/Vehicle/SocketLabel"
+@onready var _additional_labels: Array[Label3D] = _yard.additional_slot_labels
 @onready var _filler_label: Label3D = $"../Environment/Vehicle/FuelFiller/Label"
 
 
@@ -39,6 +40,8 @@ func _process(delta: float) -> void:
 	var available := player != null
 	var inside_cabin: bool = available and player.is_in_vehicle and player._spring_arm_offset.is_first_person
 	_socket_label.visible = not inside_cabin
+	for label in _additional_labels:
+		label.visible = not inside_cabin
 	_filler_label.visible = not inside_cabin
 	var active: bool = available and not get_parent().is_camera_input_blocked()
 	_update_trip_ui(player if active else null)
@@ -93,13 +96,14 @@ func _update_trip_ui(player: Character) -> void:
 
 func _update_passenger_status(seat: int, peer: int) -> void:
 	var tank := _yard.seats.vehicle.fuel_tank
-	var wheel := _yard._installed()
-	var wheel_name: String = wheel.variant_name if wheel != null else "Faltando"
 	_vehicle_title.text = "PASSAGEIRO · BANCO %d" % (seat + 1)
+	var wheels := _yard.wheel_setup_text()
 	_vehicle.text = (
-		"Combustível  %s / %s L\nRoda dianteira  %s"
-		% [FuelHUD.format_liters(tank.level_liters), FuelHUD.format_liters(tank.capacity_liters), wheel_name]
+		"Combustível  %s / %s L\nRodas  %s"
+		% [FuelHUD.format_liters(tank.level_liters), FuelHUD.format_liters(tank.capacity_liters), wheels]
 	)
+	if not _yard.seats.vehicle.required_wheel_installed:
+		_vehicle.text += "\nRoda faltando"
 	if _yard.can.holder_peer == peer:
 		_vehicle.text += "\nGalão na mão  %s L" % FuelHUD.format_liters(_yard.can.level_liters)
 

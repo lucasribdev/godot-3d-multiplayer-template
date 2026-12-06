@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" path="res://assets/vehicles/roadtrip/roadtrip_roda.glb" id="2_visual"]
 
 [node name="RoadTripWheel" instance=ExtResource("1_wheel")]
+variant_name = "Asfalto"
+loose_grip = 0.85
 
 [node name="Tire" parent="." index="0"]
 visible = false
