@@ -2,6 +2,7 @@ extends Node
 
 const ROAD_TRIP := preload("res://scenes/level/first_road_trip.tscn")
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
+const Navigation := preload("res://scripts/level/road_trip_navigation.gd")
 const INSIDE_BOB := Vector3(3.5, 0.1, 167)
 const INSIDE_LATE := Vector3(-3.5, 0.1, 165)
 const OUTSIDE_BOB := Vector3(3.8, 0.1, 153.5)
@@ -63,14 +64,41 @@ func _run_host() -> bool:
 
 func _verify_shared_finish() -> bool:
 	if not await _wait(
-		func(): return _yard.completed and Network.players.size() == 2, "disconnect re-evaluates arrival"
+		func(): return Network.players.size() == 2 and not _yard.waiting_for_group and not _yard.completed,
+		"disconnect unlocks the panel without completing",
 	):
 		return false
-	print("SMOKE dedicated waited for outside peers, counted a returning walker and re-evaluated disconnect")
-	if not await _wait(func(): return _flag("driver-result") and _flag("walker-result"), "shared finish result"):
+	_mark("try-repeater")
+	if not await _wait(_both_at_repeater, "two walkers reached the panel"):
+		return false
+	_mark("press-together")
+	if not await _wait(
+		func(): return _yard.completed and _flag("alice-result") and _flag("bob-result"), "shared finish result"
+	):
+		return false
+	var denied := int(_flag("alice-duplicate")) + int(_flag("bob-duplicate"))
+	var host_result := JSON.stringify(_yard._result)
+	if not _check(
+		(
+			denied == 1
+			and host_result == FileAccess.get_file_as_string(_control.path_join("alice-result"))
+			and host_result == FileAccess.get_file_as_string(_control.path_join("bob-result"))
+		),
+		"one completion, one rejected repeat, identical results",
+	):
 		return false
 	_mark("result-confirmed")
+	print("SMOKE dedicated | outside walker blocked use | disconnect unlocked | two requests, one result")
 	return true
+
+
+func _both_at_repeater() -> bool:
+	var arrived := 0
+	for peer in Network.players:
+		var actor := _yard._actor(peer)
+		if actor != null and _yard._check_repeater(actor) == Yard.Result.OK:
+			arrived += 1
+	return arrived == 2
 
 
 func _hold_arrival_for_walkers() -> bool:
@@ -90,7 +118,14 @@ func _hold_arrival_for_walkers() -> bool:
 	if not await _wait(func(): return _waiting_for("late", OUTSIDE_LATE), "late peer stepped outside first"):
 		return false
 	_mark("late-outside")
+	return await _await_panel_refusal()
+
+
+func _await_panel_refusal() -> bool:
 	if not await _wait(func(): return _waiting_for("bob", INSIDE_BOB), "Bob returned on foot"):
+		return false
+	_mark("bob-returned")
+	if not await _wait(func(): return _flag("blocked-at-panel") and _yard.waiting_for_group, "group blocks panel use"):
 		return false
 	_mark("disconnect")
 	return true
@@ -122,14 +157,64 @@ func _run_client(role: String) -> bool:
 		return await _exchange_positions(false)
 	if role == "bob" and not await _exchange_positions(true):
 		return false
-	var driver := role == "alice"
+	if role == "bob" and not await _try_while_group_is_outside():
+		return false
+	return await _activate_together(role)
+
+
+func _try_while_group_is_outside() -> bool:
+	if not await _wait(func(): return _flag("bob-returned"), "host saw the returning walker"):
+		return false
+	_local.global_position = _panel_position("bob")
 	if not await _wait(
-		func(): return _yard.completed and not _yard.waiting_for_group and _shows_result(driver),
-		"shared result shows the amount only to the occupant",
+		func(): return _yard.controls_hint == "R · Acionar repetidor",
+		"panel prompt visible",
 	):
 		return false
-	_mark("driver-result" if driver else "walker-result")
-	return await _wait(func(): return _flag("result-confirmed"), "host verified the remaining players")
+	# Submit after the host has received the new walking pose.
+	await _tree.create_timer(0.35).timeout
+	_yard._request_repeater.rpc_id(1)
+	if not await _wait(
+		func(): return _yard._notice == Yard.MESSAGES[Yard.Result.REPEATER_GROUP] and not _yard.completed,
+		"host rejected a reachable request while someone is outside",
+	):
+		return false
+	_mark("blocked-at-panel")
+	return true
+
+
+func _activate_together(role: String) -> bool:
+	if not await _wait(func(): return _flag("try-repeater"), "host re-evaluated the group"):
+		return false
+	if role == "alice" and not await _leave_driver_seat():
+		return false
+	_local.global_position = _panel_position(role)
+	if not await _wait(func(): return _flag("press-together"), "both walkers can activate"):
+		return false
+	_yard._request_repeater.rpc_id(1)
+	if not await _wait(
+		func(): return _yard.completed and not _yard.waiting_for_group and _shows_result(),
+		"shared arrival and caption",
+	):
+		return false
+	await _tree.create_timer(0.35).timeout
+	if _yard._notice == Yard.MESSAGES[Yard.Result.REPEATER_COMPLETE]:
+		_mark(role + "-duplicate")
+	_mark(role + "-result", JSON.stringify(_yard._result))
+	return await _wait(func(): return _flag("result-confirmed"), "host verified completion was unique")
+
+
+func _leave_driver_seat() -> bool:
+	for _attempt in 8:
+		_seats.request_exit()
+		await _tree.create_timer(0.25).timeout
+		if not _local.is_in_vehicle:
+			return true
+	return _check(false, "driver did not disembark in the final zone")
+
+
+func _panel_position(role: String) -> Vector3:
+	return _yard.repeater_panel.global_position + Vector3(0.8 if role == "alice" else -0.8, -0.85, -0.9)
 
 
 func _exchange_positions(starts_inside: bool) -> bool:
@@ -167,19 +252,22 @@ func _shows_wait() -> bool:
 	return _yard.waiting_for_group and "Aguardando o grupo" in objective.text and not _yard.completed
 
 
-func _shows_result(has_seat: bool) -> bool:
+func _shows_result() -> bool:
 	var objective: Label = _level.get_node("Navigation/HUD/Objective/Text/Line")
+	var navigation: Navigation = _level.get_node("Navigation")
 	return (
 		objective.is_visible_in_tree()
 		and "Tempo" in objective.text
 		and "Roda" in objective.text
-		and (" L" in objective.text) == has_seat
+		and " L" not in objective.text
+		and navigation._heard_repeater
+		and navigation._caption.text == Navigation.REPEATER_MESSAGE
 	)
 
 
-func _mark(name: String) -> void:
+func _mark(name: String, value := "ok") -> void:
 	var file := FileAccess.open(_control.path_join(name), FileAccess.WRITE)
-	file.store_string("ok")
+	file.store_string(value)
 
 
 func _flag(name: String) -> bool:

@@ -2,6 +2,7 @@ extends Node
 
 const ROAD_TRIP := preload("res://scenes/level/first_road_trip.tscn")
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
+const Navigation := preload("res://scripts/level/road_trip_navigation.gd")
 const TIRE_ID := &"yard_wheel_01"
 const STATION_TIRE := &"roadtrip_station_terrain_1"
 const SEATS := {"alice": 1, "bob": 2, "late": 3}
@@ -421,11 +422,12 @@ func _contest_map_as_client() -> bool:
 func _finish_together() -> bool:
 	if not await _wait(func(): return _yard.refueled and _flag("duo-boarded"), "client refueled and opened the map"):
 		return false
-	if not await _drive_leg(_route_points(["Dirt", "Arrival"]), 7.0):
+	if not await _drive_leg(_route_points(["Dirt", "Arrival"]), 7.0) or not await _wait_for_repeater():
 		return false
-	if (
-		not await _wait(func(): return _yard.completed, "host recorded the completed trip")
-		or not _check(_yard._result.elapsed_msec > 0, "host timed the journey")
+	var objective: Label = _level.get_node("Navigation/HUD/Objective/Text/Line")
+	if not await _wait(
+		func(): return _yard._result.elapsed_msec > 0 and _heard_final() and " L" in objective.text,
+		"seated host sees fuel quantity and the final caption",
 	):
 		return false
 	_mark("result.json", JSON.stringify(_yard._result))
@@ -437,6 +439,24 @@ func _finish_together() -> bool:
 		return false
 	print("SMOKE two-player journey, passenger map open while driving, and identical result for all peers")
 	return true
+
+
+func _wait_for_repeater() -> bool:
+	if not _check(not _yard.completed, "parking and keeping the group aboard cannot finish"):
+		return false
+	_mark("parked-for-repeater")
+	if not await _wait_for_interaction_pose(_yard.repeater_panel, "repeater"):
+		return false
+	return await _wait(func(): return _yard.completed, "remote walker activated the repeater")
+
+
+func _heard_final() -> bool:
+	var navigation: Navigation = _level.get_node("Navigation")
+	return (
+		navigation._heard_repeater
+		and navigation._radio.stream == Navigation.REPEATER_STREAM
+		and navigation._caption.text == Navigation.REPEATER_MESSAGE
+	)
 
 
 func _service_as_client() -> bool:
@@ -451,7 +471,21 @@ func _service_as_client() -> bool:
 	if not _check(map.visible, "seated passenger opened the map"):
 		return false
 	_mark("duo-boarded")
-	return await _check_copied_result("duo-arrived", 24000, map)
+	if not await _activate_as_client():
+		return false
+	return await _check_copied_result("duo-arrived", 12000, map)
+
+
+func _activate_as_client() -> bool:
+	if not await _wait(func(): return _flag("parked-for-repeater"), "host parked in the repeater yard", 24000):
+		return false
+	if not await _exit(false):
+		return false
+	var point := _yard.repeater_panel.global_position + Vector3(0.0, -0.85, -0.8)
+	if not await _move_client_to(point, "repeater"):
+		return false
+	_press_interaction(KEY_R)
+	return true
 
 
 func _check_late_result() -> bool:
@@ -473,7 +507,9 @@ func _check_late_result() -> bool:
 
 func _check_copied_result(acknowledgment: String, timeout_ms: int, map: TextureRect = null) -> bool:
 	if not await _wait(
-		func(): return _yard.completed and _flag("result-ready"), "journey result replicated", timeout_ms
+		func(): return _yard.completed and _flag("result-ready") and _heard_final(),
+		"journey result and final caption received",
+		timeout_ms
 	):
 		return false
 	if not _check(
@@ -661,7 +697,7 @@ func _board(seat: int, from_garage := true) -> bool:
 	return _check(false, "seat %d was not confirmed" % seat)
 
 
-func _exit() -> bool:
+func _exit(at_station := true) -> bool:
 	var player := _seats.players.get_node(str(_local_peer)) as Character
 	for _attempt in 8:
 		_seats._notice = ""
@@ -669,11 +705,11 @@ func _exit() -> bool:
 		if not await _wait(func(): return not player.is_in_vehicle or not _seats._notice.is_empty(), "exit response"):
 			return false
 		if not player.is_in_vehicle:
-			return _check_exit_point(player.global_position)
+			return not at_station or _check_exit_point(player.global_position)
 		if _seats._notice != "Espere o veículo parar.":
 			break
 		await _tree.create_timer(0.24).timeout
-	return _check(false, "station exit denied: " + _seats._notice)
+	return _check(false, "exit denied: " + _seats._notice)
 
 
 func _check_exit_point(point: Vector3) -> bool:

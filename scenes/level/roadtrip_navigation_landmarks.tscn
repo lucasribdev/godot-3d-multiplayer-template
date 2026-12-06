@@ -265,6 +265,9 @@ position = Vector3(-0.8, 4.55, 0.48)
 rotation_degrees = Vector3(0, 24, 0)
 mesh = SubResource("RepeaterAerial")
 
+[node name="PanelAccess" type="Marker3D" parent="Repeater"]
+position = Vector3(0, 0.96, -0.48)
+
 [node name="Sign" type="Label3D" parent="Repeater"]
 position = Vector3(0.0, 1.61, -0.43)
 billboard = 1

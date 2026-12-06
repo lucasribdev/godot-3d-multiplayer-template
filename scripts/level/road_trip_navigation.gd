@@ -3,12 +3,19 @@ extends CanvasLayer
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const Instruments := preload("res://scripts/ui/road_trip_instruments.gd")
 const FuelHUD := preload("res://scripts/vehicles/fuel_yard_hud.gd")
+const GARAGE_STREAM := preload("res://assets/environment/navigation/garage_radio.wav")
+const REPEATER_STREAM := preload("res://assets/environment/navigation/repeater_radio.wav")
 const RADIO_MESSAGE := (
-	"Se alguém estiver ouvindo, abasteçam no posto velho. Eu tô transmitindo perto da caixa-d’água azul. "
-	+ "Vou repetir a mensagem quando o gerador voltar."
+	"Se alguém estiver ouvindo, abasteçam no posto velho. Procurem a caixa-d’água azul e sigam até o repetidor da serra. "
+	+ "Quando chegarem, liguem o rádio de lá."
+)
+const REPEATER_MESSAGE := (
+	"Se vocês chegaram ao repetidor, a transmissão ainda funciona. Mantenham a perua pronta. "
+	+ "Eu volto a chamar quando o gerador firmar."
 )
 
 var _heard_radio := false
+var _heard_repeater := false
 var _radio_delay := 0.7
 var _caption_remaining := 0.0
 
@@ -31,7 +38,6 @@ var _caption_remaining := 0.0
 
 
 func _ready() -> void:
-	_caption.text = RADIO_MESSAGE
 	Network.server_disconnected.connect(_reset_navigation)
 
 
@@ -46,17 +52,29 @@ func _process(delta: float) -> void:
 	var active: bool = available and not get_parent().is_camera_input_blocked()
 	_update_trip_ui(player if active else null)
 	_controls.visible = active
-	_controls.text = "N · Rádio"
+	var controls := PackedStringArray()
 	if _yard.map_collected:
-		_controls.text = ("M · Fechar mapa" if _map.visible else "M · Mapa") + "     " + _controls.text
+		controls.append("M · Fechar mapa" if _map.visible else "M · Mapa")
+	if not _yard.completed:
+		controls.append("N · Rádio")
+	_controls.text = "     ".join(controls)
 	_caption_remaining = maxf(0.0, _caption_remaining - delta)
 	_caption.get_parent().visible = active and _caption_remaining > 0.0
 	if not active:
 		_map.hide()
-	if available and not _heard_radio:
+	if available and _yard.fuel_state_ready():
+		_update_radio(delta)
+
+
+func _update_radio(delta: float) -> void:
+	if _yard.completed:
+		if not _heard_repeater:
+			_heard_repeater = true
+			_play_radio(REPEATER_STREAM, REPEATER_MESSAGE)
+	elif not _heard_radio:
 		_radio_delay -= delta
 		if _radio_delay <= 0.0:
-			_play_radio()
+			_play_garage_radio()
 
 
 func _update_trip_ui(player: Character) -> void:
@@ -154,7 +172,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				var seat: int = get_parent().vehicle_seats.seat_of(multiplayer.get_unique_id())
 				print("RoadTrip navigation: map_open player=%s seat=%d" % [player.nickname.text, seat + 1])
 		KEY_N:
-			_play_radio()
+			if _yard.completed:
+				return
+			_play_garage_radio()
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -167,15 +187,22 @@ func _local_player() -> Character:
 	return level.players_container.get_node_or_null(str(multiplayer.get_unique_id())) as Character
 
 
-func _play_radio() -> void:
+func _play_garage_radio() -> void:
 	_heard_radio = true
-	_caption_remaining = _radio.stream.get_length()
+	_play_radio(GARAGE_STREAM, RADIO_MESSAGE)
+
+
+func _play_radio(stream: AudioStream, caption: String) -> void:
+	_radio.stream = stream
+	_caption.text = caption
+	_caption_remaining = stream.get_length()
 	if DisplayServer.get_name() != "headless":
 		_radio.play()
 
 
 func _reset_navigation() -> void:
 	_heard_radio = false
+	_heard_repeater = false
 	_radio_delay = 0.7
 	_caption_remaining = 0.0
 	_radio.stop()

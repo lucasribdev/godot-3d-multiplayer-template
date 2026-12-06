@@ -3,6 +3,7 @@ extends Node
 const COURSE := "res://scenes/level/first_road_trip.tscn"
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
+const Navigation := preload("res://scripts/level/road_trip_navigation.gd")
 const TIRE_ID := &"yard_wheel_01"
 const TERRAIN_PREFIX := "roadtrip_station_terrain_"
 const TARGET_SPEED := 5.1
@@ -61,6 +62,7 @@ func _run() -> void:
 					and not multiplayer.has_multiplayer_peer()
 					and _level.players_container.get_child_count() == 0
 					and not _yard.completed
+					and not _level.get_node("Navigation")._heard_repeater
 					and _yard._trip_start_msec < 0
 				),
 				"leaving clears the session and returns to the RoadTrip menu",
@@ -399,30 +401,59 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 	Input.action_release("jump")
 	var car := _seats.vehicle
 	await _tree.physics_frame
-	var parking_valid := absf(car.global_position.x) < 3.5 and car.global_position.z >= 159.5 and _yard.completed
-	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "park at the common finish without recovery"):
+	var parking_valid := _yard._ready_at_finish() and not _yard.completed
+	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "parking does not complete the trip"):
 		return false
-	if (
-		not _check_result()
-		or not _check(
-			_contact_grip_confirmed and (_high_point > 3.1 if branch == "Dirt" else _high_point < 1.0),
-			"all four contacts applied the expected grip on %s (chassis reached %.2f m)" % [branch, _high_point],
-		)
+	if not await _activate_on_foot() or not _check_result():
+		return false
+	if not _check(
+		_contact_grip_confirmed and (_high_point > 3.1 if branch == "Dirt" else _high_point < 1.0),
+		"all four contacts applied the expected grip on %s (chassis reached %.2f m)" % [branch, _high_point],
 	):
 		return false
 	_print_route_measurement(branch)
+	print(
+		(
+			"PASS %s | %.1f m driven | finish %s | %.3f L | solo driver exited and activated repeater"
+			% [branch, length, car.global_position, _yard._result.fuel_liters]
+		)
+	)
+	return true
+
+
+func _activate_on_foot() -> bool:
+	if not _check(_yard._check_repeater(_player) == Yard.Result.REPEATER_ON_FOOT, "seated driver cannot activate"):
+		return false
 	_seats.request_exit()
 	for _step in 60:
 		if not _player.is_in_vehicle:
-			print(
-				(
-					"PASS %s | %.1f m driven | finish %s | %.3f L | safe exit"
-					% [branch, length, car.global_position, _yard._result.fuel_liters]
-				)
-			)
-			return true
+			break
 		await _tree.physics_frame
-	return _check(false, "safe exit available at the common finish")
+	if not _check(
+		not _player.is_in_vehicle and _yard._check_repeater(_player) == Yard.Result.REPEATER_REACH,
+		"solo driver can exit, and the panel cannot be activated from the car",
+	):
+		return false
+	_player.global_position = _yard.repeater_panel.global_position + Vector3(0, -0.85, -0.8)
+	await _press_interaction(KEY_R, "R · Acionar repetidor")
+	var navigation: Navigation = _level.get_node("Navigation")
+	for _step in 6:
+		await _tree.process_frame
+	var remaining := navigation._caption_remaining
+	var first_result := _yard._result.duplicate()
+	_yard._queue_request({"peer": 1, "repeater": true})
+	await _press_interaction(KEY_N)
+	return _check(
+		(
+			_yard.completed
+			and _yard._result == first_result
+			and navigation._heard_repeater
+			and navigation._caption.text == Navigation.REPEATER_MESSAGE
+			and navigation._radio.stream == Navigation.REPEATER_STREAM
+			and navigation._caption_remaining < remaining
+		),
+		"R completes once and duplicate activation or N cannot restart the final audio and caption",
+	)
 
 
 func _print_route_measurement(branch: String) -> void:

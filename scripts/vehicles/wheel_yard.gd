@@ -22,6 +22,12 @@ enum Result {
 	TRUNK_STORED,
 	TRUNK_TAKEN,
 	MAP_COLLECTED,
+	REPEATER_REACH,
+	REPEATER_ON_FOOT,
+	REPEATER_PREPARATION,
+	REPEATER_PARKING,
+	REPEATER_GROUP,
+	REPEATER_COMPLETE,
 }
 
 const Carryable := preload("res://scripts/vehicles/yard_carryable.gd")
@@ -52,6 +58,12 @@ const MESSAGES := {
 	Result.TRUNK_STORED: "Objeto guardado no porta-malas.",
 	Result.TRUNK_TAKEN: "Objeto retirado do porta-malas.",
 	Result.MAP_COLLECTED: "Mapa disponível para o grupo. Consulte com M.",
+	Result.REPEATER_REACH: "Aproxime-se do painel do repetidor.",
+	Result.REPEATER_ON_FOOT: "Desembarque para acionar o repetidor.",
+	Result.REPEATER_PREPARATION: "Abasteça a perua e monte as quatro rodas antes de acionar o repetidor.",
+	Result.REPEATER_PARKING: "Pare a perua no pátio depois do pórtico.",
+	Result.REPEATER_GROUP: "Aguarde o grupo no pátio para acionar o repetidor.",
+	Result.REPEATER_COMPLETE: "O repetidor já foi acionado.",
 }
 
 @export var seats: VehicleSeats
