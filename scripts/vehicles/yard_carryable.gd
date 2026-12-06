@@ -1,6 +1,6 @@
 extends StaticBody3D
 
-enum Location { GROUND, HAND, INSTALLED }
+enum Location { GROUND, HAND, INSTALLED, STOWED }
 
 @export var piece_id: StringName
 
