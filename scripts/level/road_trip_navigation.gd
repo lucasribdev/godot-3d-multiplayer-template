@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
+const Instruments := preload("res://scripts/ui/road_trip_instruments.gd")
 const FuelHUD := preload("res://scripts/vehicles/fuel_yard_hud.gd")
 const RADIO_MESSAGE := (
 	"Se alguém estiver ouvindo, abasteçam no posto velho. Eu tô transmitindo perto da caixa-d’água azul. "
@@ -15,6 +16,7 @@ var _caption_remaining := 0.0
 @onready var _controls: Label = $HUD/Controls
 @onready var _objective: Label = $HUD/Objective/Text/Line
 @onready var _objective_title: Label = $HUD/Objective/Text/Title
+@onready var _instruments: Instruments = $HUD/Instruments
 @onready var _vehicle: Label = $HUD/Vehicle/Text/Line
 @onready var _vehicle_title: Label = $HUD/Vehicle/Text/Title
 @onready var _action: Label = $HUD/Context/Text/Action
@@ -54,7 +56,12 @@ func _process(delta: float) -> void:
 func _update_trip_ui(player: Character) -> void:
 	var active := player != null and _yard.fuel_state_ready()
 	$HUD/Objective.visible = active
-	$HUD/Vehicle.visible = active and not _yard.completed
+	var seats := _yard.seats
+	var peer := player.get_multiplayer_authority() if active else 0
+	var seat := seats.seat_of(peer) if active else VehicleSeats.ON_FOOT
+	var driver := active and not _yard.completed and seat == VehicleSeats.DRIVER
+	$HUD/Vehicle.visible = active and not _yard.completed and not driver
+	_instruments.visible = driver
 	if not active:
 		$HUD/Context.hide()
 		return
@@ -63,10 +70,14 @@ func _update_trip_ui(player: Character) -> void:
 	if _yard.completed:
 		$HUD/Context.hide()
 		return
-	var seats := _yard.seats
-	var peer := player.get_multiplayer_authority()
-	var seat := seats.seat_of(peer)
-	_update_vehicle_status(seat, peer)
+	if driver:
+		var car := seats.vehicle
+		var tank := car.fuel_tank
+		_instruments.update_readings(
+			seats.dashboard_speed_mps(), tank.level_liters, tank.capacity_liters, not car.required_wheel_installed
+		)
+	else:
+		_update_vehicle_status(seat, peer)
 	_action.text = _yard.controls_hint if not _yard.controls_hint.is_empty() else _seat_actions(player, seat)
 	_notice.text = seats.recent_notice() if seat != VehicleSeats.ON_FOOT else _yard.interaction_notice()
 	if _notice.text.is_empty() and seat == VehicleSeats.ON_FOOT:
@@ -80,9 +91,7 @@ func _update_vehicle_status(seat: int, peer: int) -> void:
 	var tank := _yard.seats.vehicle.fuel_tank
 	var wheel := _yard._installed()
 	_vehicle_title.text = "PERUA"
-	if seat == VehicleSeats.DRIVER:
-		_vehicle_title.text = "CONDUTOR"
-	elif seat != VehicleSeats.ON_FOOT:
+	if seat != VehicleSeats.ON_FOOT:
 		_vehicle_title.text = "PASSAGEIRO · BANCO %d" % (seat + 1)
 	_vehicle.text = (
 		"Combustível  %s / %s L\nRoda dianteira  %s"

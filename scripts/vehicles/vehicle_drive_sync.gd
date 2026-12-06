@@ -3,6 +3,7 @@ extends Node
 const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
 const COMMAND_INTERVAL := 0.05
 const COMMAND_TIMEOUT_MS := 300
+const POSE_TIMEOUT_MS := 300
 const PLAYBACK_DELAY := 0.10
 const SAFE_COMMAND := Vector3(0.0, 1.0, 0.0)
 
@@ -20,12 +21,26 @@ var _last_sequence := 0
 var _sequence := 0
 var _latest_step := -1
 var _playback_step := 0.0
+var _latest_pose_ms := 0
 var _poses: Array[Transform3D] = []
 var _pose_steps: Array[int] = []
 
 
 func setup(vehicle: Vehicle) -> void:
 	_vehicle = vehicle
+
+
+## Display-only speed. Use the simulator on the host and timestamped host poses on clients.
+func dashboard_speed_mps() -> float:
+	if multiplayer.is_server():
+		var velocity := _vehicle.linear_velocity
+		return Vector2(velocity.x, velocity.z).length()
+	if _poses.size() < 2 or Time.get_ticks_msec() - _latest_pose_ms > POSE_TIMEOUT_MS:
+		return 0.0
+	var latest := _poses.size() - 1
+	var travel := _poses[latest].origin - _poses[latest - 1].origin
+	var ticks := _pose_steps[latest] - _pose_steps[latest - 1]
+	return Vector2(travel.x, travel.z).length() * Engine.physics_ticks_per_second / ticks
 
 
 func reset_session() -> void:
@@ -181,6 +196,7 @@ func _receive_pose(epoch: int, step: int, pose: Transform3D) -> void:
 	if _latest_step < 0 or epoch != _pose_epoch or step <= _latest_step:
 		return
 	_latest_step = step
+	_latest_pose_ms = Time.get_ticks_msec()
 	_pose_steps.append(step)
 	_poses.append(pose)
 	if _poses.size() > 10:

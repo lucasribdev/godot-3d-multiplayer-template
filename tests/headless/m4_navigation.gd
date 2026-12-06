@@ -98,6 +98,8 @@ func _install_wheel() -> bool:
 func _cabin_navigation(tower: Vector3) -> bool:
 	if not await _board(0) or not _check_view(tower):
 		return false
+	if not await _check_driver_hud():
+		return false
 	var bay: Marker3D = _navigation.get_parent().get_node("Environment/RoadTrip/Anchors/StationParking")
 	_seats._drive.teleport(bay.global_transform)
 	for _tick in 160:
@@ -115,12 +117,39 @@ func _cabin_navigation(tower: Vector3) -> bool:
 		return false
 	await _press(KEY_M)
 	await _press(KEY_N)
-	return _check(_map.visible, "passenger can consult the same paper map from the cabin") and _check_hud_rects()
+	return (
+		_check(_map.visible and not _navigation._instruments.visible, "passenger has the map and no instruments")
+		and _check_hud_rects()
+	)
+
+
+func _check_driver_hud() -> bool:
+	await _press(KEY_M)
+	await _press(KEY_N)
+	var panel: Control = _navigation._instruments
+	var tank := _seats.vehicle.fuel_tank
+	if not _check(
+		(
+			panel.visible
+			and not _navigation.get_node("HUD/Vehicle").visible
+			and panel.speed_kmh == 0
+			and panel.fuel_liters == tank.level_liters
+			and panel.capacity_liters == tank.capacity_liters
+			and not panel.wheel_missing
+		),
+		"parked driver sees the real tank and the installed wheel in the instruments",
+	):
+		return false
+	if not _check(_map.visible, "driver can consult the map alongside the instruments") or not _check_hud_rects():
+		return false
+	await _press(KEY_M)
+	return true
 
 
 func _check_hud_rects() -> bool:
 	var caption := _navigation._caption.get_parent() as Control
 	var action := _navigation.get_node("HUD/Context") as Control
+	var instruments: Control = _navigation._instruments
 	var map_rect := _map.get_global_rect()
 	var caption_rect := caption.get_global_rect()
 	return _check(
@@ -128,8 +157,15 @@ func _check_hud_rects() -> bool:
 			caption.visible
 			and not map_rect.intersects(caption_rect)
 			and (not action.visible or not action.get_global_rect().intersects(caption_rect))
+			and (
+				not instruments.visible
+				or (
+					not instruments.get_global_rect().intersects(map_rect)
+					and not instruments.get_global_rect().intersects(caption_rect)
+				)
+			)
 		),
-		"paper map, contextual action and radio caption occupy distinct areas",
+		"paper map, contextual action, instruments and radio caption occupy distinct areas",
 	)
 
 
