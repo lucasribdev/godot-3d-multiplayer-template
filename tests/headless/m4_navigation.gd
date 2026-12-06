@@ -1,6 +1,7 @@
 extends Node
 
 const ROAD_TRIP := preload("res://scenes/level/first_road_trip.tscn")
+const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const RADIO_TEXT := (
 	"Se alguém estiver ouvindo, abasteçam no posto velho. Eu tô transmitindo perto da caixa-d’água azul. "
 	+ "Vou repetir a mensagem quando o gerador voltar."
@@ -86,13 +87,37 @@ func _check_context() -> bool:
 
 
 func _install_wheel() -> bool:
-	var yard := _navigation.get_parent().get_node("WheelYard")
-	var wheel: Node3D = yard.get_node("Parts/LooseWheel")
+	var yard: Yard = _navigation.get_parent().get_node("WheelYard")
+	var wheel: Yard.Wheel = yard.get_node("Parts/LooseWheel")
 	_player.global_position = wheel.global_position + Vector3(-1.1, -0.36, 0.0)
 	await _press(KEY_R)
+	if not await _check_trunk_cycle(yard, wheel):
+		return false
 	_player.global_position = _seats.vehicle.to_global(Vector3(-1.75, -0.34, 1.12))
 	await _press(KEY_R)
 	return _check(_seats.vehicle.required_wheel_installed, "car is ready before using the navigation camera")
+
+
+func _check_trunk_cycle(yard: Yard, wheel: Yard.Wheel) -> bool:
+	_player.global_position = _seats.vehicle.to_global(Vector3(1.65, -0.34, 0.66))
+	await _press(KEY_1)
+	if not _check(
+		_seats.occupant(0) == 0 and "antes de dirigir" in _seats.recent_notice(),
+		"driver seat rejects a player carrying the wheel",
+	):
+		return false
+	_player.global_position = _seats.vehicle.to_global(Vector3(0.3, -0.36, -2.45))
+	await _press(KEY_H)
+	if not _check(
+		yard._trunk_wheel() == wheel and wheel.holder_peer == 0 and wheel.collision_layer == 0,
+		"trunk has the original wheel in a non-colliding slot",
+	):
+		return false
+	await _press(KEY_H)
+	return _check(
+		yard._trunk_wheel() == null and yard._held(1) == wheel,
+		"the same wheel returns to the hand before installation",
+	)
 
 
 func _cabin_navigation(tower: Vector3) -> bool:

@@ -14,15 +14,32 @@ var completed: bool:
 
 var _trip_start_msec := -1
 var _result: Dictionary = {}
+var _trunk_near := false
+
+@onready var _trunk_access: Marker3D = seats.vehicle.get_node("TrunkAccess")
+@onready var _trunk_can_slot: Marker3D = seats.vehicle.get_node("TrunkCan")
+@onready var _trunk_wheel_slot: Marker3D = seats.vehicle.get_node("TrunkWheel")
+@onready var _trunk_hinge: Node3D = seats.vehicle.get_node("TrunkHinge")
+@onready var _trunk_slots: Label3D = seats.vehicle.get_node("TrunkSlots")
+
+
+func _ready() -> void:
+	super()
+	seats.driver_hands_occupied = _hand_full
+	var hatch := seats.vehicle.get_node("Wagon").find_child("Porta-malas", true, false) as Node3D
+	if hatch != null:
+		hatch.reparent(_trunk_hinge)
 
 
 func _accepts_key(key: Key) -> bool:
-	return key == KEY_R or key == KEY_X
+	return key == KEY_R or key == KEY_X or key == KEY_H
 
 
 func _perform_key(actor: Character, key: Key) -> void:
 	var peer := actor.get_multiplayer_authority()
-	if key == KEY_X or _held(peer) != null:
+	if key == KEY_H:
+		_use_trunk(actor)
+	elif key == KEY_X or _held(peer) != null:
 		super(actor, key)
 	elif _holds_can(peer):
 		_submit_can_action(CanAction.REFUEL)
@@ -34,7 +51,7 @@ func _nearest_interactable(actor: Character) -> Carryable:
 	var target: Carryable
 	var closest_distance := INF
 	for piece: Carryable in [can] + _parts.values():
-		if piece.location == Carryable.Location.HAND:
+		if piece.location == Carryable.Location.HAND or piece.location == Carryable.Location.STOWED:
 			continue
 		var point := socket.global_position if piece.location == Carryable.Location.INSTALLED else piece.global_position
 		var distance := actor.global_position.distance_squared_to(point)
@@ -91,6 +108,165 @@ func _update_interaction_hint() -> void:
 			controls_hint = "R · %s roda %s" % [action, target.variant_name]
 
 
+func _trunk_in_reach(actor: Character) -> bool:
+	return seats.vehicle.to_local(actor.global_position).z <= -1.58 and _in_reach(actor, _trunk_access.global_position)
+
+
+func _trunk_wheel() -> Wheel:
+	for piece: Wheel in _parts.values():
+		if piece.location == Carryable.Location.STOWED:
+			return piece
+	return null
+
+
+func _trunk_target(actor: Character) -> Carryable:
+	var peer := actor.get_multiplayer_authority()
+	if _holds_can(peer):
+		return can
+	var held := _held(peer)
+	if held != null:
+		return held
+	var stored := _trunk_wheel()
+	if can.location != Carryable.Location.STOWED:
+		return stored
+	if stored == null or seats.vehicle.to_local(actor.global_position).x < 0.0:
+		return can
+	return stored
+
+
+func _use_trunk(actor: Character) -> void:
+	if actor.is_in_vehicle:
+		_receive_result(Result.TRUNK_ON_FOOT)
+		return
+	if not _trunk_in_reach(actor):
+		_receive_result(Result.TRUNK_REACH)
+		return
+	if not fuel_state_ready() or not (multiplayer.is_server() or _has_snapshot):
+		_receive_result(Result.HOST_ONLY)
+		return
+	var piece := _trunk_target(actor)
+	if piece == null:
+		_receive_result(Result.TRUNK_EMPTY)
+		return
+	var stow := _hand_full(actor.get_multiplayer_authority())
+	var expected := _trunk_version(piece)
+	if multiplayer.is_server():
+		_enqueue_trunk(actor.get_multiplayer_authority(), piece.piece_id, stow, expected)
+	else:
+		_request_trunk.rpc_id(1, piece.piece_id, stow, expected)
+
+
+func _trunk_version(piece: Carryable) -> int:
+	return _can_revision if piece == can else _part_versions[piece.piece_id]
+
+
+@rpc("any_peer", "reliable")
+func _request_trunk(id: StringName, stow: bool, expected: int) -> void:
+	if multiplayer.is_server():
+		_enqueue_trunk(multiplayer.get_remote_sender_id(), id, stow, expected)
+
+
+func _enqueue_trunk(peer: int, id: StringName, stow: bool, expected: int) -> void:
+	if peer > 0 and expected >= 0 and (id == can.piece_id or _parts.has(id)):
+		_queue_request({"peer": peer, "id": id, "stow": stow, "expected": expected})
+
+
+func _handle_request(request: Dictionary) -> void:
+	if not request.has("stow"):
+		super(request)
+		return
+	var peer: int = request.peer
+	var actor := _actor(peer)
+	if not is_instance_valid(actor) or actor.get_multiplayer_authority() != peer:
+		return
+	var piece: Carryable = can if request.id == can.piece_id else _parts[request.id]
+	var result := Result.TRUNK_CHANGED
+	if request.expected == _trunk_version(piece):
+		result = _move_trunk_piece(actor, piece, request.stow)
+	if peer == 1:
+		_receive_result(result)
+	elif peer in multiplayer.get_peers():
+		_receive_result.rpc_id(peer, result)
+
+
+func _move_trunk_piece(actor: Character, piece: Carryable, stow: bool) -> Result:
+	var allowed := _check_trunk_request(actor, piece, stow)
+	if allowed != Result.OK:
+		return allowed
+	if stow:
+		var slot := _trunk_can_slot if piece == can else _trunk_wheel_slot
+		piece.place(Carryable.Location.STOWED, slot.global_transform)
+	else:
+		piece.place(Carryable.Location.HAND, _grip_pose(actor), actor.get_multiplayer_authority())
+	if piece == can:
+		_publish_can_change()
+	else:
+		_publish_change(piece as Wheel)
+	return Result.TRUNK_STORED if stow else Result.TRUNK_TAKEN
+
+
+func _check_trunk_request(actor: Character, piece: Carryable, stow: bool) -> Result:
+	var allowed := _check_actor(actor)
+	if allowed != Result.OK:
+		return Result.TRUNK_ON_FOOT if allowed == Result.ON_FOOT else allowed
+	var parked := seats.is_parked()
+	if not parked or not _trunk_in_reach(actor):
+		return Result.TRUNK_REACH if parked else Result.MOVING
+	var peer := actor.get_multiplayer_authority()
+	if stow:
+		if piece.location != Carryable.Location.HAND or piece.holder_peer != peer:
+			return Result.TRUNK_CHANGED
+		return Result.TRUNK_FULL if piece != can and _trunk_wheel() != null else Result.OK
+	if _hand_full(peer):
+		return Result.HAND_FULL
+	return Result.OK if piece.location == Carryable.Location.STOWED else Result.TRUNK_EMPTY
+
+
+func _update_trunk_hint() -> void:
+	_trunk_near = false
+	if not fuel_state_ready() or not (multiplayer.is_server() or _has_snapshot):
+		return
+	var peer := multiplayer.get_unique_id()
+	var actor := _actor(peer)
+	if actor == null or actor.is_in_vehicle or get_parent().is_camera_input_blocked():
+		return
+	var stopped := (
+		seats.is_parked() if multiplayer.is_server() else seats.dashboard_speed_mps() <= VehicleSeats.STOP_SPEED
+	)
+	if not stopped or not _trunk_in_reach(actor):
+		return
+	_trunk_near = true
+	var target := _trunk_target(actor)
+	if target == null:
+		return
+	var item := "galão" if target == can else "roda " + (target as Wheel).variant_name
+	var hint := "H · Retirar " + item
+	if _hand_full(peer):
+		hint = (
+			"Porta-malas · Espaço da roda ocupado"
+			if target != can and _trunk_wheel() != null
+			else "H · Guardar " + item
+		)
+	controls_hint = hint if controls_hint.is_empty() else hint + "\n" + controls_hint
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	var stored := _trunk_wheel()
+	if stored != null:
+		stored.global_transform = _trunk_wheel_slot.global_transform
+	var can_stored := can.location == Carryable.Location.STOWED
+	if can_stored:
+		can.global_transform = _trunk_can_slot.global_transform
+	_trunk_hinge.rotation.x = move_toward(_trunk_hinge.rotation.x, -1.45 if _trunk_near else 0.0, delta * 5.0)
+	_trunk_slots.visible = _trunk_near
+	if _trunk_near:
+		_trunk_slots.text = (
+			"Porta-malas\nRoda: %s  ·  Galão: %s"
+			% [stored.variant_name if stored != null else "Livre", "Guardado" if can_stored else "Livre"]
+		)
+
+
 func _in_reach(actor: Character, point: Vector3) -> bool:
 	if not super(actor, point):
 		return false
@@ -118,7 +294,7 @@ func _refresh_socket() -> void:
 func _recover_holders() -> void:
 	super()
 	for piece: Wheel in _parts.values():
-		if piece.location == Wheel.Location.INSTALLED:
+		if piece.location == Wheel.Location.INSTALLED or piece.location == Wheel.Location.STOWED:
 			continue
 		var position := piece.global_position
 		if piece.location == Wheel.Location.HAND:
@@ -137,6 +313,7 @@ func _recover_holders() -> void:
 func _physics_process(delta: float) -> void:
 	super(delta)
 	_update_interaction_hint()
+	_update_trunk_hint()
 	if not multiplayer.multiplayer_peer is ENetMultiplayerPeer or not multiplayer.is_server() or completed:
 		return
 	if _trip_start_msec < 0:
@@ -223,6 +400,7 @@ func _send_joining_state(peer: int, info: Dictionary) -> void:
 func _reset_parts() -> void:
 	super()
 	controls_hint = ""
+	_trunk_near = false
 	_trip_start_msec = -1
 	_receive_journey(false, {}, false)
 

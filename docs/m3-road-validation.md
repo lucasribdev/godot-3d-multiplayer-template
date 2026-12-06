@@ -7,6 +7,16 @@
 5. Todos os jogadores conectados precisam estar embarcados ou a pé na área de chegada. Essa área vai de 0 a 11 m depois do marco, até 4,8 m para cada lado e até 2 m de altura. Se alguém estiver fora, o jogo mostra **Aguardando o grupo**. A partida conclui quando a pessoa se aproxima, embarca ou desconecta, desde que as demais condições continuem válidas. Todos veem o mesmo tempo de viagem, combustível restante e roda instalada.
 6. Para encerrar a sessão, pressione Esc e escolha **Voltar ao menu**. A tela de **Hospedar** e **Entrar** reaparece. Se o anfitrião encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o anfitrião pode usar esse mesmo menu para recomeçar.
 
+
+## Porta-malas
+
+A pé, aproxime-se da traseira da perua parada. A tampa abre e os dois espaços
+indicam a ocupação. Use H para guardar a roda ou o galão da mão. Com a mão
+livre, use H para retirar o objeto. Se os dois espaços estiverem ocupados,
+aproxime-se do lado do objeto desejado. R continua servindo para a roda
+dianteira e para abastecer no bocal. Enquanto estiver com roda ou galão na
+mão, o acesso ao banco do condutor e a troca para esse banco ficam indisponíveis.
+
 ## Medidas e pontos de integração
 
 O projeto aparece como RoadTrip e continua usando o diretório de dados de

@@ -14,6 +14,14 @@
 [ext_resource type="PackedScene" path="res://scenes/level/roadtrip_navigation_landmarks.tscn" id="9_landmarks"]
 [ext_resource type="PackedScene" path="res://scenes/level/roadtrip_navigation_ui.tscn" id="10_navigation"]
 
+[sub_resource type="StandardMaterial3D" id="Material_cargo_pad"]
+albedo_color = Color(0.21, 0.26, 0.24, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_cargo_pad"]
+material = SubResource("Material_cargo_pad")
+size = Vector3(0.66, 0.025, 0.42)
+
 [node name="Level" node_paths=PackedStringArray("spawn_center") instance=ExtResource("1_yard")]
 player_scene = ExtResource("8_driver")
 auto_start_dedicated_on_headless = true
@@ -67,6 +75,36 @@ visible = false
 visible = false
 
 [node name="WagonWheel" parent="Environment/Vehicle/RearRight" instance=ExtResource("4_wheel")]
+
+[node name="TrunkHinge" type="Node3D" parent="Environment/Vehicle"]
+position = Vector3(0, 0.32, -1.52)
+
+[node name="TrunkCanPad" type="MeshInstance3D" parent="Environment/Vehicle"]
+position = Vector3(-0.43, 0.27, -1.28)
+mesh = SubResource("Mesh_cargo_pad")
+
+[node name="TrunkWheelPad" type="MeshInstance3D" parent="Environment/Vehicle"]
+position = Vector3(0.34, 0.27, -1.28)
+mesh = SubResource("Mesh_cargo_pad")
+
+[node name="TrunkCan" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(-0.43, 0.47, -1.30)
+
+[node name="TrunkWheel" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(0.34, 0.67, -1.23)
+rotation = Vector3(0, 1.570796, 0)
+
+[node name="TrunkAccess" type="Marker3D" parent="Environment/Vehicle"]
+position = Vector3(0, 0.45, -1.85)
+
+[node name="TrunkSlots" type="Label3D" parent="Environment/Vehicle"]
+visible = false
+position = Vector3(0, 1.58, -1.60)
+rotation = Vector3(0, 3.141593, 0)
+pixel_size = 0.005
+font_size = 22
+outline_size = 7
+modulate = Color(1, 0.77, 0.43, 1)
 
 [node name="FuelTank" parent="Environment/Vehicle"]
 capacity_liters = 0.8

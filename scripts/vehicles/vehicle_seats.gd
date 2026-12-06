@@ -25,6 +25,8 @@ const DriveSync := preload("res://scripts/vehicles/vehicle_drive_sync.gd")
 ## Playable volume in recovery_origin's local space. Legacy scenes use their spawn-relative limits.
 @export var recovery_bounds: AABB
 
+var driver_hands_occupied: Callable
+
 var _occupants := PackedInt32Array([0, 0, 0, 0])
 var _revision := 0
 var _walk_epochs: Dictionary[int, int] = {}
@@ -211,8 +213,17 @@ func _enter(peer_id: int, player: Character, from_seat: int, to_seat: int) -> vo
 	if occupant(to_seat) != EMPTY:
 		_notify(peer_id, "Banco ocupado.")
 		return
+	if to_seat == DRIVER and not _can_take_driver_seat(peer_id):
+		return
 	_occupants[to_seat] = peer_id
 	_commit()
+
+
+func _can_take_driver_seat(peer_id: int) -> bool:
+	if not driver_hands_occupied.is_valid() or not driver_hands_occupied.call(peer_id):
+		return true
+	_notify(peer_id, "Guarde no porta-malas (H) ou solte (X) o que está na mão antes de dirigir.")
+	return false
 
 
 func _exit(peer_id: int, player: Character, seat: int) -> void:
@@ -355,6 +366,11 @@ func _offer_swap(peer_id: int, from_seat: int, to_seat: int, version: int) -> vo
 		return
 	if (from_seat != DRIVER and to_seat != DRIVER) or occupant(to_seat) == EMPTY:
 		return
+	var next_driver := peer_id if to_seat == DRIVER else occupant(to_seat)
+	if not _can_take_driver_seat(next_driver):
+		if next_driver != peer_id:
+			_notify(peer_id, "O próximo condutor precisa liberar a mão.")
+		return
 
 	_offer_serial += 1
 	_offer_id = _offer_serial
@@ -376,6 +392,12 @@ func _confirm_swap(peer_id: int, offer_id: int, version: int) -> void:
 		return
 	var from_seat := seat_of(_offer_from)
 	var to_seat := seat_of(_offer_to)
+	var next_driver := _offer_from if to_seat == DRIVER else _offer_to
+	if not _can_take_driver_seat(next_driver):
+		if next_driver != peer_id:
+			_notify(peer_id, "O próximo condutor precisa liberar a mão.")
+		_clear_offer()
+		return
 	_occupants[from_seat] = _offer_to
 	_occupants[to_seat] = _offer_from
 	_commit()

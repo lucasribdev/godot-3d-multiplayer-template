@@ -223,6 +223,8 @@ func _refuel(actor: Character) -> CanResult:
 
 func _recover_holders() -> void:
 	super()
+	if can.location == Carryable.Location.STOWED:
+		return
 	var position := can.global_position
 	if can.location == Carryable.Location.HAND:
 		var holder := _actor(can.holder_peer)
@@ -303,7 +305,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	var ready := fuel_state_ready()
 	var holder := _actor(can.holder_peer) if ready and can.location == Carryable.Location.HAND else null
-	can.visible = ready and (can.location == Carryable.Location.GROUND or is_instance_valid(holder))
+	can.visible = ready and (can.location != Carryable.Location.HAND or is_instance_valid(holder))
 	if not ready:
 		can.collision_layer = 0
 	elif can.location == Carryable.Location.GROUND:

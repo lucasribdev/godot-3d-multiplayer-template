@@ -13,7 +13,14 @@ enum Result {
 	WRONG_FIT,
 	OCCUPIED,
 	NO_DROP,
-	STALE
+	STALE,
+	TRUNK_ON_FOOT,
+	TRUNK_REACH,
+	TRUNK_FULL,
+	TRUNK_EMPTY,
+	TRUNK_CHANGED,
+	TRUNK_STORED,
+	TRUNK_TAKEN,
 }
 
 const Carryable := preload("res://scripts/vehicles/yard_carryable.gd")
@@ -36,6 +43,13 @@ const MESSAGES := {
 	Result.OCCUPIED: "O encaixe R1 já está ocupado.",
 	Result.NO_DROP: "Não há espaço livre para soltar a roda.",
 	Result.STALE: "A roda mudou de lugar. Tente novamente.",
+	Result.TRUNK_ON_FOOT: "Desembarque para acessar o porta-malas.",
+	Result.TRUNK_REACH: "Aproxime-se da traseira para acessar o porta-malas.",
+	Result.TRUNK_FULL: "Esse espaço do porta-malas já está ocupado.",
+	Result.TRUNK_EMPTY: "Não há objeto para retirar do porta-malas.",
+	Result.TRUNK_CHANGED: "O porta-malas mudou. Tente novamente.",
+	Result.TRUNK_STORED: "Objeto guardado no porta-malas.",
+	Result.TRUNK_TAKEN: "Objeto retirado do porta-malas.",
 }
 
 @export var seats: VehicleSeats
