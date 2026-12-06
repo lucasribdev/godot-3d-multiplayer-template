@@ -178,10 +178,10 @@ func _group_at_finish() -> bool:
 	return true
 
 
-func objective_text() -> String:
+func objective_text(show_fuel_amount: bool) -> String:
 	var car := seats.vehicle
 	if completed:
-		return _format_result()
+		return _format_result(show_fuel_amount)
 	if waiting_for_group:
 		return "Aguardando o grupo\nEmbarque ou venha para a área depois do marco."
 	if car.fuel_tank.level_liters <= 0.0:
@@ -199,18 +199,18 @@ func interaction_notice() -> String:
 	return _notice if Time.get_ticks_msec() < _notice_until else ""
 
 
-func _format_result() -> String:
+func _format_result(show_fuel_amount: bool) -> String:
 	var seconds := floori(_result.elapsed_msec / 1000.0)
 	var minutes := floori(seconds / 60.0)
-	var liters := ("%.2f" % _result.fuel_liters).replace(".", ",")
+	var fuel_line := ""
+	if show_fuel_amount:
+		var liters := ("%.2f" % _result.fuel_liters).replace(".", ",")
+		fuel_line = "\nCombustível  %s L" % liters
+	elif _result.fuel_liters <= 0.0:
+		fuel_line = "\nTanque vazio"
 	return (
-		"Viagem concluída\nTempo  %02d:%02d\nCombustível  %s L\nRoda  %s\nEsc · Voltar ao menu"
-		% [
-			minutes,
-			seconds % 60,
-			liters,
-			_result.wheel,
-		]
+		"Viagem concluída\nTempo  %02d:%02d%s\nRoda  %s\nEsc · Voltar ao menu"
+		% [minutes, seconds % 60, fuel_line, _result.wheel]
 	)
 
 

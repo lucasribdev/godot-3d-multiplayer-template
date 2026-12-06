@@ -352,7 +352,17 @@ func _refuel_from_client() -> bool:
 	if not await _move_client_to(_yard.can.global_position + Vector3(-0.8, 0.0, 0), "station-can"):
 		return false
 	_press_interaction(KEY_R)
-	if not await _wait(func(): return _yard.can.holder_peer == _local_peer, "fuel can pickup replicated"):
+	var status: Label = _level.get_node("Navigation/HUD/Vehicle/Text/Line")
+	if not await _wait(
+		func():
+			return (
+				_yard.can.holder_peer == _local_peer
+				and status.is_visible_in_tree()
+				and "Galão na mão" in status.text
+				and " L" not in status.text
+			),
+		"walking client sees the held can without a fuel amount",
+	):
 		return false
 	if not await _move_client_to(_yard.filler.global_position + Vector3(-0.9, -0.25, 0), "fuel-filler"):
 		return false

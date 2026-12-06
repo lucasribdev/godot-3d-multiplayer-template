@@ -76,7 +76,7 @@ func _check_context() -> bool:
 	var action: Label = _navigation._action
 	if not _check(action.is_visible_in_tree() and "Pegar roda" in action.text, "wheel prompt is visible with the map"):
 		return false
-	if not _check_hud_rects():
+	if not _check_hud_rects() or not _check_on_foot_fuel():
 		return false
 	_player.global_position = Vector3(-15, 0.1, 10)
 	await get_tree().physics_frame
@@ -113,13 +113,32 @@ func _cabin_navigation(tower: Vector3) -> bool:
 		await get_tree().physics_frame
 	if not _check(not _player.is_in_vehicle, "driver can get out before switching seats: " + _seats._notice):
 		return false
+	await get_tree().process_frame
+	if not _check_on_foot_fuel():
+		return false
 	if not await _board(1) or not _check_view(tower):
 		return false
 	await _press(KEY_M)
 	await _press(KEY_N)
 	return (
-		_check(_map.visible and not _navigation._instruments.visible, "passenger has the map and no instruments")
+		_check(
+			_map.visible and not _navigation._instruments.visible and " L" in _navigation._vehicle.text,
+			"passenger has the map and the fuel amount"
+		)
 		and _check_hud_rects()
+	)
+
+
+func _check_on_foot_fuel() -> bool:
+	var status: Label = _navigation._vehicle
+	return _check(
+		(
+			status.is_visible_in_tree()
+			and "Roda dianteira" in status.text
+			and " L" not in status.text
+			and not _navigation._instruments.visible
+		),
+		"on foot the wheel remains visible and the fuel reading is hidden",
 	)
 
 

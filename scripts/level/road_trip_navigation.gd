@@ -66,7 +66,7 @@ func _update_trip_ui(player: Character) -> void:
 		$HUD/Context.hide()
 		return
 	_objective_title.text = "CHEGADA" if _yard.completed or _yard.waiting_for_group else "OBJETIVO"
-	_objective.text = _yard.objective_text()
+	_objective.text = _yard.objective_text(seat != VehicleSeats.ON_FOOT)
 	if _yard.completed:
 		$HUD/Context.hide()
 		return
@@ -90,19 +90,21 @@ func _update_trip_ui(player: Character) -> void:
 func _update_vehicle_status(seat: int, peer: int) -> void:
 	var tank := _yard.seats.vehicle.fuel_tank
 	var wheel := _yard._installed()
+	var wheel_name: String = wheel.variant_name if wheel != null else "Faltando"
 	_vehicle_title.text = "PERUA"
+	_vehicle.text = "Roda dianteira  " + wheel_name
 	if seat != VehicleSeats.ON_FOOT:
 		_vehicle_title.text = "PASSAGEIRO · BANCO %d" % (seat + 1)
-	_vehicle.text = (
-		"Combustível  %s / %s L\nRoda dianteira  %s"
-		% [
-			FuelHUD.format_liters(tank.level_liters),
-			FuelHUD.format_liters(tank.capacity_liters),
-			wheel.variant_name if wheel != null else "Faltando",
-		]
-	)
+		_vehicle.text = (
+			"Combustível  %s / %s L\n%s"
+			% [FuelHUD.format_liters(tank.level_liters), FuelHUD.format_liters(tank.capacity_liters), _vehicle.text]
+		)
 	if _yard.can.holder_peer == peer:
-		_vehicle.text += "\nGalão na mão  %s L" % FuelHUD.format_liters(_yard.can.level_liters)
+		var can_liters := _yard.can.level_liters
+		if seat != VehicleSeats.ON_FOOT:
+			_vehicle.text += "\nGalão na mão  %s L" % FuelHUD.format_liters(can_liters)
+		else:
+			_vehicle.text += "\nGalão na mão" if can_liters > 0.0 else "\nGalão vazio na mão"
 
 
 func _seat_actions(player: Character, seat: int) -> String:
