@@ -2,7 +2,7 @@
 
 1. Execute o projeto com F5 no Godot 4.7-stable. Use **Hospedar** para jogar solo ou abrir uma partida. Os clientes usam **Entrar** com o endereço do anfitrião e, quando necessário, `:porta`. O anfitrião continua ouvindo UDP 8080.
 2. Hospede. O painel de ação à esquerda mostra o que está ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue o mapa de papel na bancada com R para liberar M para o grupo. Pegue a roda Asfalto solta com R, aproxime-se do R1 dianteiro direito e pressione R de novo. As outras três já estão montadas. A perua só tem tração com os quatro encaixes ocupados. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
-3. O posto é o prédio azul-petróleo com cobertura âmbar. O galão está na área marcada sob a cobertura. Use a vaga marcada para manobrar ou parar. R recolhe o galão e, com ele na mão, R transfere combustível junto ao bocal do veículo enquanto estiver a pé e com o carro parado. O tanque começa baixo. Para trocar a roda, solte primeiro o galão com X. Use R para retirar a roda do encaixe desejado, X para soltá-la, R para pegar uma das rodas do posto e R junto ao encaixe para montar. É possível misturar Asfalto e Todo Terreno.
+3. Pare na vaga sob a cobertura âmbar do posto. A pé, use R para pegar o galão sob a placa **GALÃO** e R de novo junto ao bocal da perua parada. A troca de rodas é opcional. Para trocar, libere a mão com X, retire com R a roda do encaixe escolhido e use X na área **RODAS RETIRADAS** para deixá-la acessível. Na fileira **RODAS · TODO TERRENO**, use R para pegar uma das quatro e instale-a com R no encaixe vazio. Saia com quatro Asfalto, quatro Todo Terreno ou uma mistura. Em dupla, uma pessoa pode abastecer enquanto a outra cuida das rodas.
 4. Depois do posto, siga pela faixa escura marcada **ASFALTO** para a volta mais longa ou pela saída **TERRA** para o trecho curto. Asfalto tem mais aderência no seco e Todo Terreno no piso solto. A transição é calculada em cada roda. Um passageiro pode consultar o mapa com M e orientar enquanto o condutor mantém o controle. As rotas se encontram antes do **MARCO FINAL**. Passe sob o pórtico e pare na área pavimentada, com o condutor a bordo, quatro rodas montadas e o abastecimento feito.
 5. Todos os jogadores conectados precisam estar embarcados ou a pé na área de chegada. Essa área vai de 0 a 11 m depois do marco, até 4,8 m para cada lado e até 2 m de altura. Se alguém estiver fora, o jogo mostra **Aguardando o grupo**. A partida conclui quando a pessoa se aproxima, embarca ou desconecta, desde que as demais condições continuem válidas. Todos veem o mesmo tempo de viagem e a composição das rodas instaladas. A quantidade de combustível aparece apenas para quem está embarcado.
 6. Para encerrar a sessão, pressione Esc e escolha **Voltar ao menu**. A tela de **Hospedar** e **Entrar** reaparece. Se o anfitrião encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o anfitrião pode usar esse mesmo menu para recomeçar.
@@ -37,6 +37,7 @@ Use coordenadas locais de `Environment/RoadTrip`, com Y para cima e Z positivo s
 | Bocal funcional | `Environment/Vehicle/FuelFiller`, posição local (−0,88, 0,43, −0,98) no chassi atual. Alcance de 2 m. A bomba antiga é um obstáculo fixo do cenário. |
 | Bifurcação e convergência | `Anchors/Fork` em Z = 66 m e `Anchors/Merge` em Z = 144 m. Asfalto com 8 m de largura e 96,3 m pelo eixo. Terra com 6,8 m de largura e 81,3 m pelo eixo. |
 | `Anchors/Finish` | (0, 0, 159,5). Pátio final de 22 × 22 m. |
+| `Station/RemovedWheelArea` | (13,65, 0, 56,9). Faixas pintadas para deixar as rodas removidas com X. As quatro Todo Terreno ficam na fileira em Z = 58,95 m, fora da vaga. |
 | Recuperação | `VehicleSeats.recovery_origin` e `WheelYard.arena` apontam para `RoadTrip`. Os dois volumes usam X de −38 a 38 m, Z de −20 a 174 m e Y de −6 a 25 m. O veículo retorna à garagem e seus ocupantes desembarcam. A roda solta e o galão procuram espaço próximo dos respectivos pontos iniciais. |
 
 A garagem reaproveita a caixa já atribuída em [assets/environment/ATTRIBUTIONS.md](../assets/environment/ATTRIBUTIONS.md). O painel da bomba do posto e as faixas do pórtico usam geometria original da cena. Os marcadores de chassi, roda e galão indicam as posições iniciais atuais. Ao trocar o veículo ou deslocar os recursos, ajuste os nós junto de seus marcadores. `Routes/Approach`, `Routes/Asphalt`, `Routes/Dirt` e `Routes/Arrival` guardam os eixos usados na prova automatizada.
@@ -49,15 +50,16 @@ godot --headless --fixed-fps 60 res://tests/headless/m3_road_routes.tscn
 python3 tools/validate.py
 ```
 
-A prova local monta R1, dirige até o posto, abastece, troca a roda e termina pelas
-duas rotas com cada opção de roda. Também verifica o bloqueio de interações através
-das paredes e a recuperação da perua, de um ocupante, de uma roda e do galão. A
-prova cooperativa usa host jogável e cliente ENet locais. O cliente instala a
-roda, abastece e consulta o mapa durante a condução do host. Um terceiro processo
-entra depois e também recebe o resultado. A regressão de quatro assentos cobre
-disputa pela roda e desembarques na vaga do posto. Outra prova usa um servidor
-dedicado e três clientes para verificar aviso, retorno a pé, desconexão e
-resultado compartilhado. A recuperação de roda e galão também roda em ENet.
+A prova local vai da garagem à chegada pelas duas rotas com cada montagem
+(quatro Asfalto, duas de cada ou quatro Todo Terreno). Ela recolhe o galão,
+abastece, confirma o acesso aos quatro pneus e usa R/X para trocar e deixar
+os pneus retirados na área pintada. A prova cooperativa usa host jogável e
+cliente ENet locais. Os dois disputam o galão. O cliente abastece enquanto
+o host instala uma Todo Terreno, e ambos conferem os quatro IDs montados
+e o volume do tanque e do galão. O cliente consulta o mapa durante o caminho
+e um terceiro processo recebe a montagem e o resultado ao entrar depois.
+As regressões também cobrem recuperação, interações bloqueadas por paredes,
+porta-malas, desembarque de quatro ocupantes e chegada em grupo.
 
 ## Medição histórica da bifurcação (#45)
 

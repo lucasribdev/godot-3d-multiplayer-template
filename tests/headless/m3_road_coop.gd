@@ -3,6 +3,7 @@ extends Node
 const ROAD_TRIP := preload("res://scenes/level/first_road_trip.tscn")
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const TIRE_ID := &"yard_wheel_01"
+const STATION_TIRE := &"roadtrip_station_terrain_1"
 const SEATS := {"alice": 1, "bob": 2, "late": 3}
 
 var _duo: bool
@@ -272,11 +273,94 @@ func _drive_with_map() -> bool:
 	if not await _board(0, false) or not await _drive_leg(_route_points(["Approach"]).slice(0, 4), 7.0):
 		return false
 	_mark("duo-station")
-	if not await _wait_for_interaction_pose(_yard.can, "station-can"):
-		return false
-	if not await _wait_for_interaction_pose(_yard.filler, "fuel-filler"):
+	if not await _service_station_as_host() or not await _board(0, false):
 		return false
 	return await _finish_together()
+
+
+func _service_station_as_host() -> bool:
+	if not await _exit() or not await _wait_for_interaction_pose(_yard.can, "station-can"):
+		return false
+	var actor := _yard._actor(1)
+	actor.global_position = _yard.can.global_position + Vector3(0, -0.10, -0.85)
+	if not await _contest_can_as_host():
+		return false
+	if not await _wait_for_interaction_pose(_yard.filler, "fuel-filler") or not await _replace_station_tire(actor):
+		return false
+	if not await _wait(
+		func(): return _yard.refueled and _yard.can.location == Yard.Carryable.Location.GROUND, "client refueled"
+	):
+		return false
+	_mark("station-state.json", JSON.stringify(_station_state()))
+	if not await _wait(func(): return _flag("station-agreed"), "client confirmed matching slots and fuel"):
+		return false
+	print(
+		(
+			"SMOKE station | one can pickup winner | host mounted %s | client refueled | %s"
+			% [
+				STATION_TIRE,
+				JSON.stringify(_station_state()),
+			]
+		)
+	)
+	return true
+
+
+func _contest_can_as_host() -> bool:
+	var revision := _yard._can_revision
+	_mark("can-contest")
+	_yard._submit_can_action(Yard.CanAction.PICK_UP)
+	if not await _wait(func(): return _yard.can.holder_peer > 0 and _flag("can-requested"), "two can pickup requests"):
+		return false
+	if not await _wait(func(): return _flag("can-observed"), "client saw a single can holder"):
+		return false
+	if not _check(_yard._can_revision == revision + 1, "exactly one successful can pickup"):
+		return false
+	if _yard.can.holder_peer == 1:
+		_press_interaction(KEY_X)
+		if not await _wait(func(): return _yard.can.holder_peer == 0, "host left the can for the client"):
+			return false
+	_mark("can-available")
+	return true
+
+
+func _replace_station_tire(actor: Character) -> bool:
+	var spare: Yard.Wheel = _yard._parts[STATION_TIRE]
+	var old := _yard._installed()
+	var socket_pos := _yard.socket.global_position - _seats.vehicle.global_basis.x * 0.9 - Vector3.UP * 0.22
+	actor.global_position = socket_pos
+	_yard._submit_action(Yard.Action.REMOVE, old.piece_id)
+	if not await _wait(func(): return _yard._held(1) == old, "host removed the original wheel"):
+		return false
+	var storage: Marker3D = _level.get_node("Environment/RoadTrip/Station/RemovedWheelArea")
+	actor.global_position = storage.global_position + actor._body.global_basis.z * Yard.DROP_OFFSET + Vector3.UP * 0.07
+	_press_interaction(KEY_X)
+	if not await _wait(
+		func(): return old.location == Yard.Wheel.Location.GROUND, "original wheel left in the return area"
+	):
+		return false
+	actor.global_position = spare.global_position + Vector3(0.0, -0.36, -0.72)
+	_press_interaction(KEY_R)
+	if not await _wait(func(): return _yard._held(1) == spare, "host claimed the spare station wheel"):
+		return false
+	_mark("station-wheel-held")
+	if not await _wait(func(): return _flag("station-wheel-observed"), "client saw the station wheel's single holder"):
+		return false
+	actor.global_position = socket_pos
+	_press_interaction(KEY_R)
+	return await _wait(func(): return _yard._installed() == spare, "host fitted the chosen spare in R1")
+
+
+func _station_state() -> Dictionary:
+	var ids := []
+	for index in _yard._sockets.size():
+		var wheel := _yard._installed(index)
+		ids.append(str(wheel.piece_id) if wheel != null else "")
+	return {
+		"slots": ids,
+		"tank": snappedf(_seats.vehicle.fuel_tank.level_liters, 0.000001),
+		"can": snappedf(_yard.can.level_liters, 0.000001),
+	}
 
 
 func _contest_map_as_host() -> bool:
@@ -360,7 +444,7 @@ func _service_as_client() -> bool:
 		return false
 	if not await _wait(func(): return _flag("duo-station"), "journey reached station", 15000):
 		return false
-	if not await _refuel_from_client() or not await _board(1, false):
+	if not await _refuel_from_client() or not await _confirm_station_state() or not await _board(1, false):
 		return false
 	_press_interaction(KEY_M)
 	var map := _level.get_node("Navigation/HUD/Map") as TextureRect
@@ -379,6 +463,11 @@ func _check_late_result() -> bool:
 	):
 		return false
 	_press_interaction(KEY_M)
+	if not await _wait(
+		func(): return _yard._has_snapshot and str(_station_state().slots[0]) == str(STATION_TIRE),
+		"late client sees the station tire installed in R1",
+	):
+		return false
 	return await _check_copied_result("late-result", 6500, map)
 
 
@@ -414,11 +503,12 @@ func _install_from_client() -> bool:
 
 
 func _refuel_from_client() -> bool:
-	if not await _exit():
+	if (
+		not await _exit()
+		or not await _move_client_to(_yard.can.global_position + Vector3(-0.8, 0.0, 0), "station-can")
+		or not await _contest_station_can()
+	):
 		return false
-	if not await _move_client_to(_yard.can.global_position + Vector3(-0.8, 0.0, 0), "station-can"):
-		return false
-	_press_interaction(KEY_R)
 	var status: Control = _level.get_node("Navigation/HUD/Vehicle")
 	var instruments: Control = _level.get_node("Navigation/HUD/Instruments")
 	var action: Label = _level.get_node("Navigation/HUD/Context/Text/Action")
@@ -436,11 +526,47 @@ func _refuel_from_client() -> bool:
 		return false
 	if not await _move_client_to(_yard.filler.global_position + Vector3(-0.9, -0.25, 0), "fuel-filler"):
 		return false
+	if not await _wait(
+		func(): return _flag("station-wheel-held") and _yard._parts[STATION_TIRE].holder_peer == 1,
+		"one host holder for the station wheel",
+	):
+		return false
+	_mark("station-wheel-observed")
 	_press_interaction(KEY_R)
 	if not await _wait(func(): return _yard.refueled, "fuel transfer replicated"):
 		return false
 	_press_interaction(KEY_X)
 	return await _wait(func(): return _yard.can.holder_peer == 0, "fuel can drop replicated")
+
+
+func _contest_station_can() -> bool:
+	if not await _wait(func(): return _flag("can-contest"), "host opened the can contest"):
+		return false
+	_yard._submit_can_action(Yard.CanAction.PICK_UP)
+	_mark("can-requested")
+	if not await _wait(func(): return _yard.can.holder_peer > 0, "can pickup resolved"):
+		return false
+	_mark("can-observed")
+	if not await _wait(func(): return _flag("can-available"), "host agreed on the contest winner"):
+		return false
+	if _yard.can.holder_peer == _local_peer:
+		return true
+	var actor := _yard._actor(_local_peer)
+	actor.global_position = _yard.can.global_position + Vector3(-0.8, 0, 0)
+	# Allow the remote pose and dropped can to settle before the authorized retry.
+	await _tree.create_timer(0.24).timeout
+	_press_interaction(KEY_R)
+	return await _wait(func(): return _yard.can.holder_peer == _local_peer, "client picked up the dropped can")
+
+
+func _confirm_station_state() -> bool:
+	if not await _wait(func(): return _flag("station-state.json"), "host recorded the serviced vehicle"):
+		return false
+	var expected := FileAccess.get_file_as_string(_control.path_join("station-state.json"))
+	if not await _wait(func(): return JSON.stringify(_station_state()) == expected, "matching slots and volumes"):
+		return false
+	_mark("station-agreed")
+	return true
 
 
 func _press_interaction(key: Key) -> void:

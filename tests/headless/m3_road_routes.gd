@@ -4,8 +4,7 @@ const COURSE := "res://scenes/level/first_road_trip.tscn"
 const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const Vehicle := preload("res://scripts/vehicles/prototype_vehicle.gd")
 const TIRE_ID := &"yard_wheel_01"
-const GRIP_SPARE := &"roadtrip_grip_spare"
-const SLICK_SPARE := &"roadtrip_slick"
+const TERRAIN_PREFIX := "roadtrip_station_terrain_"
 const TARGET_SPEED := 5.1
 
 var _level: Node3D
@@ -41,10 +40,10 @@ func _run() -> void:
 	):
 		return
 	for branch: String in ["Asphalt", "Dirt"]:
-		for spare: StringName in [GRIP_SPARE, SLICK_SPARE]:
-			if not await _drive_route(branch, spare):
+		for terrain_count: int in [0, 2, 4]:
+			if not await _drive_route(branch, terrain_count):
 				return
-			if branch == "Dirt" and spare == SLICK_SPARE and not await _check_recovery():
+			if branch == "Dirt" and terrain_count == 0 and not await _check_recovery():
 				return
 			var main_menu_button: Button = _level.pause_menu.get_node("Overlay/Panel/MarginContainer/Buttons/MainMenu")
 			main_menu_button.pressed.emit()
@@ -173,7 +172,7 @@ func _board_driver() -> bool:
 	return _check(false, "driver seat available")
 
 
-func _drive_route(branch: String, spare: StringName) -> bool:
+func _drive_route(branch: String, terrain_count: int) -> bool:
 	_start_tick = Engine.get_physics_frames()
 	_split_tick = -1
 	_merge_tick = -1
@@ -193,7 +192,7 @@ func _drive_route(branch: String, spare: StringName) -> bool:
 		length += position.distance_to(previous)
 		previous = position
 		if not _yard.refueled and position.z >= 51.0:
-			if not await _service_station(spare):
+			if not await _service_station(terrain_count):
 				return false
 		var offset := route[index] - position
 		offset.y = 0
@@ -228,7 +227,7 @@ func _measure_route(car: Vehicle, fork: Marker3D, merge: Marker3D) -> void:
 		_merge_tick = Engine.get_physics_frames()
 
 
-func _service_station(spare: StringName) -> bool:
+func _service_station(terrain_count: int) -> bool:
 	_release_drive()
 	Input.action_press("jump")
 	var parked := await _parked()
@@ -244,21 +243,38 @@ func _service_station(spare: StringName) -> bool:
 		if not _player.is_in_vehicle:
 			break
 		await _tree.physics_frame
-	if not _check(not _player.is_in_vehicle, "exit at station"):
+	if (
+		not _check(not _player.is_in_vehicle, "exit at station")
+		or not await _refuel(arrival_fuel)
+		or not await _check_station_stock()
+	):
 		return false
-	if not await _refuel(arrival_fuel) or not await _replace_wheel(spare):
+	for index in terrain_count:
+		var slot := index if terrain_count == 4 else index * 3
+		if not await _replace_wheel(slot, index):
+			return false
+	var expected := ["4 Asfalto", "", "2 Todo Terreno · 2 Asfalto", "", "4 Todo Terreno"]
+	if not _check(
+		car.required_wheel_installed and _yard.wheel_setup_text() == expected[terrain_count],
+		"station leaves a driveable %s setup" % expected[terrain_count],
+	):
 		return false
-	print(
-		(
-			"PASS station | %.3f L before refuel | %s grip %.2f"
-			% [
-				arrival_fuel,
-				spare,
-				_yard.socket.wheel_friction_slip,
-			]
-		)
-	)
+	print("PASS station | %.3f L before refuel | %s" % [arrival_fuel, _yard.wheel_setup_text()])
 	return await _board_driver()
+
+
+func _check_station_stock() -> bool:
+	for index in 4:
+		var spare: Yard.Wheel = _yard._parts.get(TERRAIN_PREFIX + str(index + 1))
+		if not _check(
+			spare != null and spare.variant_name == "Todo Terreno" and spare.location == Yard.Wheel.Location.GROUND,
+			"station has each of its four distinct Todo Terreno spares on the ground",
+		):
+			return false
+		_player.global_position = spare.global_position + Vector3(0.0, -0.36, -0.72)
+		if not _check(_yard._nearest_interactable(_player) == spare, "each station spare is reachable from the aisle"):
+			return false
+	return true
 
 
 func _refuel(arrival_fuel: float) -> bool:
@@ -274,25 +290,40 @@ func _refuel(arrival_fuel: float) -> bool:
 	return _check(_yard.can.location == Yard.Carryable.Location.GROUND, "X puts down the can")
 
 
-func _replace_wheel(spare: StringName) -> bool:
-	var old_wheel: Node3D = _yard._parts[TIRE_ID]
-	_player.global_position = _yard.socket.global_position + Vector3(-0.9, -0.22, 0)
+func _replace_wheel(slot: int, index: int) -> bool:
+	var socket := _yard._sockets[slot]
+	var side := -1.0 if slot % 2 == 0 else 1.0
+	var interaction_point := socket.global_position + _seats.vehicle.global_basis.x * side * 0.9 - Vector3.UP * 0.22
+	var old_wheel := _yard._installed(slot)
+	_player.global_position = interaction_point
 	await _press_interaction(KEY_R, "R · Remover roda Asfalto")
-	if not _check(_yard._held(1) == old_wheel, "R removes the installed wheel"):
+	if not _check(_yard._held(1) == old_wheel, "R removes the Asfalto from the selected slot"):
 		return false
+
+	var drop_area: Marker3D = _road.get_node("Station/RemovedWheelArea")
+	var drop_point := drop_area.global_position + Vector3((float(index) - 1.5) * 1.1, 0.07, 0.0)
+	_player.global_position = drop_point + _player._body.global_basis.z * Yard.DROP_OFFSET
 	await _press_interaction(KEY_X, "X · Soltar roda")
-	if not _check(old_wheel.location == Yard.Wheel.Location.GROUND, "X puts down the wheel"):
+	if not _check(
+		(
+			old_wheel.location == Yard.Wheel.Location.GROUND
+			and old_wheel.global_position.distance_to(drop_point) < 0.9
+			and _yard._in_reach(_player, old_wheel.global_position)
+		),
+		"X leaves the removed wheel reachable in the marked return area",
+	):
 		return false
-	var new_wheel: Node3D = _yard._parts[spare]
-	_player.global_position = new_wheel.global_position + Vector3(-0.45, -0.36, 0)
-	await _press_interaction(KEY_R)
-	if not _check(_yard._held(1) == new_wheel, "R picks up the nearest spare"):
+
+	var spare: Yard.Wheel = _yard._parts[TERRAIN_PREFIX + str(index + 1)]
+	_player.global_position = spare.global_position + Vector3(0.0, -0.36, -0.72)
+	await _press_interaction(KEY_R, "R · Pegar roda Todo Terreno")
+	if not _check(_yard._held(1) == spare, "R picks up the selected station spare"):
 		return false
-	_player.global_position = _yard.socket.global_position + Vector3(-0.9, -0.22, 0)
-	await _press_interaction(KEY_R)
+	_player.global_position = interaction_point
+	await _press_interaction(KEY_R, "R · Instalar roda Todo Terreno")
 	return _check(
-		_yard._installed() == new_wheel and is_equal_approx(_yard.socket.wheel_friction_slip, new_wheel.tire_grip),
-		"R installs the spare and applies its grip",
+		_yard._installed(slot) == spare and is_equal_approx(socket.wheel_friction_slip, spare.tire_grip),
+		"R installs the same Todo Terreno wheel and applies its grip",
 	)
 
 
@@ -405,7 +436,7 @@ func _check_recovery() -> bool:
 	if not await _board_driver():
 		return false
 	var recovery_epoch: int = _seats._drive._pose_epoch
-	var wheel: Node3D = _yard._parts[GRIP_SPARE]
+	var wheel: Node3D = _yard._parts[TERRAIN_PREFIX + "1"]
 	var outside := Vector3(55.0, -10.0, 180.0)
 	wheel.global_position = outside
 	_yard.can.global_position = outside
