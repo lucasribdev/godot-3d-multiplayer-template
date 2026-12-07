@@ -2,6 +2,18 @@
 
 [ext_resource type="Texture2D" path="res://assets/environment/navigation/paper_map.png" id="1_map"]
 
+[ext_resource type="ArrayMesh" path="res://assets/environment/navigation/serra_ridge.obj" id="2_ridge"]
+
+[sub_resource type="StandardMaterial3D" id="RidgeNear"]
+albedo_color = Color(0.22, 0.285, 0.18, 1)
+roughness = 1.0
+disable_fog = true
+
+[sub_resource type="StandardMaterial3D" id="RidgeFar"]
+albedo_color = Color(0.37, 0.42, 0.365, 1)
+roughness = 1.0
+disable_fog = true
+
 [sub_resource type="StandardMaterial3D" id="Grass"]
 albedo_color = Color(0.29, 0.37, 0.23, 1)
 roughness = 0.86
@@ -172,6 +184,21 @@ material = SubResource("TankBlue")
 size = Vector3(1.26, 0.095, 0.095)
 
 [node name="NavigationLandmarks" type="Node3D"]
+
+[node name="SerraHorizon" type="Node3D" parent="."]
+
+[node name="NearRidge" type="MeshInstance3D" parent="SerraHorizon"]
+position = Vector3(0, 0, 198)
+mesh = ExtResource("2_ridge")
+material_override = SubResource("RidgeNear")
+cast_shadow = 0
+
+[node name="FarRidge" type="MeshInstance3D" parent="SerraHorizon"]
+position = Vector3(5.5, 0, 251)
+scale = Vector3(1.33, 1.7, 1.08)
+mesh = ExtResource("2_ridge")
+material_override = SubResource("RidgeFar")
+cast_shadow = 0
 
 [node name="WaterTower" type="Node3D" parent="."]
 position = Vector3(-13.8, 0, 158)

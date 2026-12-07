@@ -16,6 +16,8 @@
 [ext_resource type="PackedScene" path="res://scenes/vehicles/fuel_can.tscn" id="11_can"]
 [ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_battery.tscn" id="12_battery"]
 
+[ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_dashboard.tscn" id="13_dashboard"]
+
 [sub_resource type="StandardMaterial3D" id="Material_cargo_pad"]
 albedo_color = Color(0.21, 0.26, 0.24, 1)
 roughness = 0.9
@@ -61,6 +63,8 @@ visible = false
 visible = false
 
 [node name="Wagon" parent="Environment/Vehicle" instance=ExtResource("3_body")]
+
+[node name="Dashboard" parent="Environment/Vehicle" instance=ExtResource("13_dashboard")]
 
 [node name="SocketLabel2" type="Label3D" parent="Environment/Vehicle"]
 position = Vector3(1.1, 0.80, 1.12)
