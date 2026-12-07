@@ -1,6 +1,8 @@
 extends "res://scripts/vehicles/fuel_yard.gd"
 
 const SURFACE_EDGE_BLEND := 1.0
+const CLIMB_GRIP_SCALE := 0.4
+const REPEATER_STREAM := preload("res://assets/environment/navigation/repeater_radio.wav")
 const MAINTENANCE_CLUE := (
 	"A bateria reserva do repetidor está na casa de manutenção, depois da junção. " + "Deixe um espaço no porta-malas."
 )
@@ -12,6 +14,7 @@ const SerraTerrain := preload("res://scripts/level/serra_terrain.gd")
 
 @export var finish_marker: Marker3D
 @export var repeater_panel: Marker3D
+@export var repeater_battery_mount: Marker3D
 @export var workshop_map: MeshInstance3D
 @export var battery: Carryable
 @export var maintenance_notice: Label3D
@@ -25,6 +28,8 @@ var completed: bool:
 
 var _trip_start_msec := -1
 var _result: Dictionary = {}
+var _pending_result: Dictionary = {}
+var _transmission_remaining := 0.0
 var _trunk_near := false
 var _battery_revision := 0
 var _battery_synced := false
@@ -58,7 +63,8 @@ func _perform_key(actor: Character, key: Key) -> void:
 	var peer := actor.get_multiplayer_authority()
 	if key == KEY_H:
 		_use_trunk(actor)
-	elif key == KEY_R and not completed and _in_reach(actor, repeater_panel.global_position):
+	elif key == KEY_R and not battery_installed() and _in_reach(actor, repeater_panel.global_position):
+		can_notice = ""
 		if multiplayer.is_server():
 			_queue_request({"peer": peer, "repeater": true})
 		else:
@@ -91,6 +97,10 @@ func _perform_key(actor: Character, key: Key) -> void:
 
 func _clue_in_reach(actor: Character) -> bool:
 	return not _hand_full(actor.get_multiplayer_authority()) and _in_reach(actor, maintenance_notice.global_position)
+
+
+func battery_installed() -> bool:
+	return battery.location == Carryable.Location.INSTALLED
 
 
 func _holds_battery(peer: int) -> bool:
@@ -170,7 +180,9 @@ func _receive_battery(revision: int, state: Dictionary) -> void:
 		return
 	_battery_synced = true
 	_battery_revision = revision
-	if state.location == Carryable.Location.STOWED:
+	if state.location == Carryable.Location.INSTALLED:
+		battery.place(Carryable.Location.INSTALLED, repeater_battery_mount.global_transform)
+	elif state.location == Carryable.Location.STOWED:
 		battery.stow(state.slot, _cargo_pose(battery, state.slot))
 	else:
 		var pose: Transform3D = state.pose if state.location == Carryable.Location.GROUND else battery.global_transform
@@ -214,7 +226,7 @@ func _nearest_interactable(actor: Character) -> Carryable:
 	for piece: Carryable in _cargo.values():
 		if piece.location == Carryable.Location.HAND or piece.location == Carryable.Location.STOWED:
 			continue
-		if piece == battery and not (multiplayer.is_server() or _battery_synced):
+		if piece == battery and (battery_installed() or not (multiplayer.is_server() or _battery_synced)):
 			continue
 		var point := (
 			_sockets[(piece as Wheel).installed_slot].global_position
@@ -267,8 +279,8 @@ func _update_interaction_hint() -> void:
 	var level := get_parent()
 	if actor == null or actor.is_in_vehicle or level.is_camera_input_blocked() or level.main_menu.is_menu_visible():
 		return
-	if not completed and _in_reach(actor, repeater_panel.global_position):
-		controls_hint = "R · Acionar repetidor"
+	if not battery_installed() and _in_reach(actor, repeater_panel.global_position):
+		controls_hint = "R · Instalar bateria" if _holds_battery(peer) else "R · Ver painel do repetidor"
 		return
 	if _map_in_reach(actor):
 		controls_hint = "R · Pegar mapa"
@@ -529,8 +541,19 @@ func _apply_surface_grip() -> void:
 		var anchor := _sockets[slot_index]
 		if wheel == null or not anchor.is_in_contact():
 			continue
-		var loose := _loose_surface_weight(anchor.get_contact_point())
-		anchor.wheel_friction_slip = lerpf(wheel.tire_grip, wheel.loose_grip, loose)
+		var contact := anchor.get_contact_point()
+		var loose := _loose_surface_weight(contact)
+		var climb := _climb_weight(contact)
+		var mud_grip := wheel.loose_grip * lerpf(1.0, CLIMB_GRIP_SCALE, climb)
+		anchor.wheel_friction_slip = lerpf(wheel.tire_grip, mud_grip, loose)
+
+
+func _climb_weight(contact: Vector3) -> float:
+	if loose_surface == null:
+		return 0.0
+	var z := loose_surface.to_local(contact).z
+	# Blend into and out of the steep section without changing the flat retreat bay.
+	return smoothstep(89.0, 95.0, z) * (1.0 - smoothstep(107.0, 113.0, z))
 
 
 func _loose_surface_weight(contact: Vector3) -> float:
@@ -584,7 +607,7 @@ func _recover_holders() -> void:
 
 
 func _recover_battery() -> void:
-	if battery.location == Carryable.Location.STOWED:
+	if battery_installed() or battery.location == Carryable.Location.STOWED:
 		return
 	var position := battery.global_position
 	if battery.location == Carryable.Location.HAND:
@@ -611,6 +634,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if _trip_start_msec < 0:
 		_trip_start_msec = Time.get_ticks_msec()
+	if battery_installed():
+		_transmission_remaining -= delta
+		if _transmission_remaining <= 0.0:
+			var result := _pending_result
+			_pending_result = {}
+			_publish_journey(refueled, result)
+		return
 	var waiting := _ready_at_finish() and not _group_at_finish()
 	if waiting_for_group != waiting:
 		_publish_journey(refueled, {}, waiting)
@@ -628,32 +658,39 @@ func _handle_repeater_request(peer: int) -> void:
 		return
 	var result := _check_repeater(actor)
 	if result == Result.OK:
-		_publish_journey(
-			true,
-			{
-				"elapsed_msec": Time.get_ticks_msec() - _trip_start_msec,
-				"fuel_liters": seats.vehicle.fuel_tank.level_liters,
-				"wheel": wheel_setup_text(),
-			},
-		)
-	elif peer == 1:
+		battery.place(Carryable.Location.INSTALLED, repeater_battery_mount.global_transform)
+		_pending_result = {
+			"elapsed_msec": Time.get_ticks_msec() - _trip_start_msec,
+			"fuel_liters": seats.vehicle.fuel_tank.level_liters,
+			"wheel": wheel_setup_text(),
+		}
+		_transmission_remaining = REPEATER_STREAM.get_length()
+		_publish_battery()
+		if waiting_for_group:
+			_publish_journey(refueled, {})
+		result = Result.REPEATER_INSTALLED
+	if peer == 1:
 		_receive_result(result)
 	elif peer in multiplayer.get_peers():
 		_receive_result.rpc_id(peer, result)
 
 
 func _check_repeater(actor: Character) -> Result:
-	if completed:
+	if battery_installed():
 		return Result.REPEATER_COMPLETE
 	if _check_actor(actor) != Result.OK:
 		return Result.REPEATER_ON_FOOT
 	if not _walker_in_finish_zone(actor.global_position) or not _in_reach(actor, repeater_panel.global_position):
 		return Result.REPEATER_REACH
-	if not refueled or not seats.vehicle.required_wheel_installed:
-		return Result.REPEATER_PREPARATION
 	if not _ready_at_finish():
-		return Result.REPEATER_PARKING
-	return Result.OK if _group_at_finish() else Result.REPEATER_GROUP
+		return (
+			Result.REPEATER_PARKING
+			if refueled and seats.vehicle.required_wheel_installed
+			else Result.REPEATER_PREPARATION
+		)
+	if not _group_at_finish():
+		return Result.REPEATER_GROUP
+	return Result.OK if _holds_battery(actor.get_multiplayer_authority()) else Result.REPEATER_BATTERY
 
 
 func _ready_at_finish() -> bool:
@@ -699,17 +736,21 @@ func _group_at_finish() -> bool:
 	return true
 
 
-func objective_text(show_fuel_amount: bool) -> String:
+func objective_text(show_fuel_amount: bool, show_result := true) -> String:
 	var car := seats.vehicle
-	if completed:
-		return _format_result(show_fuel_amount)
+	if battery_installed():
+		return (
+			_format_result(show_fuel_amount)
+			if completed and show_result
+			else "Bateria instalada. Ouça a transmissão do repetidor."
+		)
 	if waiting_for_group:
 		return "Aguardando o grupo\nEmbarque ou venha para a área depois do marco."
 	if _in_finish_zone(car.global_position) and _parked_for_hint() and refueled and car.required_wheel_installed:
 		return (
-			"Desembarque e acione o repetidor no pátio."
+			"Desembarque, retire a bateria da carga e leve-a ao repetidor."
 			if show_fuel_amount
-			else "Acione o repetidor perto da caixa-d’água azul."
+			else "Leve a bateria ao repetidor perto da caixa-d’água azul."
 		)
 	if car.fuel_tank.level_liters <= 0.0:
 		return "Tanque vazio. Use o galão se estiver ao alcance ou volte ao menu para recomeçar."
@@ -761,6 +802,8 @@ func _reset_parts() -> void:
 	_trip_start_msec = -1
 	_battery_revision = 0
 	_battery_synced = false
+	_pending_result = {}
+	_transmission_remaining = 0.0
 	battery.reset_to_spawn()
 	_receive_journey(false, {}, false, false)
 

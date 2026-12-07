@@ -121,11 +121,12 @@ text = "Bocal · R"
 recovery_origin = NodePath("../Environment/RoadTrip")
 recovery_bounds = AABB(-38, -6, -20, 76, 31, 208)
 
-[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "repeater_panel", "workshop_map", "battery", "maintenance_notice", "loose_surface", "additional_sockets", "additional_slot_labels")]
+[node name="WheelYard" parent="." node_paths=PackedStringArray("arena", "finish_marker", "repeater_panel", "repeater_battery_mount", "workshop_map", "battery", "maintenance_notice", "loose_surface", "additional_sockets", "additional_slot_labels")]
 script = ExtResource("7_journey")
 controls_hint = ""
 finish_marker = NodePath("../Environment/RoadTrip/Anchors/Finish")
 repeater_panel = NodePath("../Environment/RoadTrip/Landmarks/Repeater/PanelAccess")
+repeater_battery_mount = NodePath("../Environment/RoadTrip/Landmarks/Repeater/BatteryMount")
 workshop_map = NodePath("../Environment/RoadTrip/Landmarks/WorkshopMap")
 battery = NodePath("Bateria")
 maintenance_notice = NodePath("../Environment/RoadTrip/Station/MaintenanceNotice")

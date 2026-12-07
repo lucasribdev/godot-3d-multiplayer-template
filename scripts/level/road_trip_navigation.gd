@@ -4,7 +4,7 @@ const Yard := preload("res://scripts/level/road_trip_yard.gd")
 const Instruments := preload("res://scripts/ui/road_trip_instruments.gd")
 const FuelHUD := preload("res://scripts/vehicles/fuel_yard_hud.gd")
 const GARAGE_STREAM := preload("res://assets/environment/navigation/garage_radio.wav")
-const REPEATER_STREAM := preload("res://assets/environment/navigation/repeater_radio.wav")
+const REPEATER_STREAM := Yard.REPEATER_STREAM
 const RADIO_MESSAGE := (
 	"Se alguém estiver ouvindo, abasteçam no posto velho. Procurem a caixa-d’água azul e sigam até o repetidor da serra. "
 	+ "Quando chegarem, liguem o rádio de lá."
@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 	var controls := PackedStringArray()
 	if _yard.map_collected:
 		controls.append("M · Fechar mapa" if _map.visible else "M · Mapa")
-	if not _yard.completed:
+	if not _yard.battery_installed():
 		controls.append("N · Rádio")
 	_controls.text = "     ".join(controls)
 	_caption_remaining = maxf(0.0, _caption_remaining - delta)
@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 
 
 func _update_radio(delta: float) -> void:
-	if _yard.completed:
+	if _yard.battery_installed():
 		if not _heard_repeater:
 			_heard_repeater = true
 			_play_radio(REPEATER_STREAM, REPEATER_MESSAGE)
@@ -83,18 +83,16 @@ func _update_trip_ui(player: Character) -> void:
 	var seats := _yard.seats
 	var peer := player.get_multiplayer_authority() if active else 0
 	var seat := seats.seat_of(peer) if active else VehicleSeats.ON_FOOT
-	var in_cabin := active and not _yard.completed and seat != VehicleSeats.ON_FOOT
+	var show_result := _yard.completed and _heard_repeater and _caption_remaining <= 0.0
+	var in_cabin := active and not show_result and seat != VehicleSeats.ON_FOOT
 	var driver := in_cabin and seat == VehicleSeats.DRIVER
 	_passenger_panel.visible = in_cabin and not driver
 	_instruments.visible = driver
 	if not active:
 		$HUD/Context.hide()
 		return
-	_objective_title.text = "CHEGADA" if _yard.completed or _yard.waiting_for_group else "OBJETIVO"
-	_objective.text = _yard.objective_text(seat != VehicleSeats.ON_FOOT)
-	if _yard.completed:
-		$HUD/Context.hide()
-		return
+	_objective_title.text = "CHEGADA" if _yard.battery_installed() or _yard.waiting_for_group else "OBJETIVO"
+	_objective.text = _yard.objective_text(seat != VehicleSeats.ON_FOOT, show_result)
 	if driver:
 		var car := seats.vehicle
 		var tank := car.fuel_tank
@@ -103,6 +101,9 @@ func _update_trip_ui(player: Character) -> void:
 		)
 	elif in_cabin:
 		_update_passenger_status(seat, peer)
+	if show_result:
+		$HUD/Context.hide()
+		return
 	_action.text = _yard.controls_hint if not _yard.controls_hint.is_empty() else _seat_actions(player, seat)
 	_notice.text = seats.recent_notice() if seat != VehicleSeats.ON_FOOT else _yard.interaction_notice()
 	if _notice.text.is_empty() and seat == VehicleSeats.ON_FOOT:
@@ -173,7 +174,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				var seat: int = get_parent().vehicle_seats.seat_of(multiplayer.get_unique_id())
 				print("RoadTrip navigation: map_open player=%s seat=%d" % [player.nickname.text, seat + 1])
 		KEY_N:
-			if _yard.completed:
+			if _yard.battery_installed():
 				return
 			_play_garage_radio()
 		_:

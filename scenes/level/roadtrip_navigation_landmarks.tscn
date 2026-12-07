@@ -268,6 +268,13 @@ mesh = SubResource("RepeaterAerial")
 [node name="PanelAccess" type="Marker3D" parent="Repeater"]
 position = Vector3(0, 0.96, -0.48)
 
+[node name="BatteryMount" type="Marker3D" parent="Repeater"]
+position = Vector3(0, 0.62, -0.505)
+
+[node name="BatteryShelf" type="CSGBox3D" parent="Repeater/BatteryMount"]
+position = Vector3(0, -0.145, 0)
+size = Vector3(0.55, 0.045, 0.30)
+
 [node name="Sign" type="Label3D" parent="Repeater"]
 position = Vector3(0.0, 1.61, -0.43)
 billboard = 1

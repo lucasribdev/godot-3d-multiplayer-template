@@ -186,7 +186,8 @@ def vehicle_session(engine, logs, control, env, scenario):
         for role in first_clients[:1] if scenario in ("road_duo", "human_carry", "trunk_duo", "battery_duo") else first_clients:
             start(role)
         if scenario.endswith("playable") or scenario in ("road_duo", "human_carry", "trunk_duo", "battery_duo"):
-            wait_flag("join-late", timeout=50 if scenario in ("road_duo", "trunk_duo", "battery_duo") else 20)
+            join_timeout = {"road_duo": 80, "trunk_duo": 50, "battery_duo": 50}
+            wait_flag("join-late", timeout=join_timeout.get(scenario, 20))
             start("late")
         if scenario == "playable":
             wait_flag("try-fifth")

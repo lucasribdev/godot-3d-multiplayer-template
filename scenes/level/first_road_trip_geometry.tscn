@@ -537,9 +537,36 @@ mesh = SubResource("Mesh_StationPaving")
 [node name="LongAsphalt" type="CSGPolygon3D" parent="Surfaces"]
 position = Vector3(0, 0.055, 0)
 rotation = Vector3(-1.5707963, 0, 0)
-polygon = PackedVector2Array(-3.0729, -68.5607, 2.2035, -74.8924, 11.2256, -81.9096, 16.532, -88.1004, 20, -96.7703, 20, -112.2953, 16.4967, -121.9294, 10.2652, -129.0511, 2.2262, -135.0803, -3.0729, -141.4393, 3.0729, -146.5607, 7.7738, -140.9197, 15.7348, -134.9489, 23.5033, -126.0706, 28, -113.7047, 28, -95.2297, 23.468, -83.8996, 16.7744, -76.0904, 7.7965, -69.1076, 3.0729, -63.4393)
+polygon = PackedVector2Array(-3.0729, -68.5607, 2.2035, -74.8924, 11.2256, -81.9096, 16.532, -88.1004, 20, -96.7703, 20, -98.5, 21.9, -99, 21.9, -110, 20, -110.5, 20, -112.2953, 16.4967, -121.9294, 10.2652, -129.0511, 2.2262, -135.0803, -3.0729, -141.4393, 3.0729, -146.5607, 7.7738, -140.9197, 15.7348, -134.9489, 23.5033, -126.0706, 28, -113.7047, 28, -110.5, 26.1, -110, 26.1, -99, 28, -98.5, 28, -95.2297, 23.468, -83.8996, 16.7744, -76.0904, 7.7965, -69.1076, 3.0729, -63.4393)
 depth = 0.025
 material = SubResource("Material_Asphalt")
+
+[node name="NarrowAsphalt" type="Node3D" parent="Surfaces"]
+
+[node name="WestBarrier" type="CSGBox3D" parent="Surfaces/NarrowAsphalt"]
+position = Vector3(21.64, 0.32, 104.5)
+size = Vector3(0.52, 0.64, 11)
+use_collision = true
+collision_layer = 2
+collision_mask = 0
+material = SubResource("Material_Concrete")
+
+[node name="EastBarrier" type="CSGBox3D" parent="Surfaces/NarrowAsphalt"]
+position = Vector3(26.36, 0.32, 104.5)
+size = Vector3(0.52, 0.64, 11)
+use_collision = true
+collision_layer = 2
+collision_mask = 0
+material = SubResource("Material_Concrete")
+
+[node name="NarrowSign" type="Label3D" parent="Surfaces/NarrowAsphalt"]
+position = Vector3(26.7, 1.65, 96.6)
+billboard = 1
+modulate = Color(1, 0.87, 0.5, 1)
+outline_size = 8
+font_size = 34
+pixel_size = 0.009
+text = "PISTA ESTREITA"
 
 [node name="ShortDirt" type="StaticBody3D" parent="Surfaces"]
 collision_layer = 2
