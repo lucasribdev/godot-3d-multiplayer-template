@@ -1,0 +1,126 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Dashboard"]
+albedo_color = Color(0.255, 0.155, 0.095, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="MoldedTrim"]
+albedo_color = Color(0.10, 0.105, 0.083, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="DialGlass"]
+albedo_color = Color(0.37, 0.25, 0.12, 1)
+roughness = 0.58
+
+[sub_resource type="StandardMaterial3D" id="InstrumentLine"]
+albedo_color = Color(0.75, 0.57, 0.32, 1)
+roughness = 0.74
+
+[sub_resource type="StandardMaterial3D" id="Mirror"]
+albedo_color = Color(0.25, 0.23, 0.19, 1)
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="DashTop"]
+material = SubResource("Dashboard")
+size = Vector3(1.38, 0.095, 0.26)
+
+[sub_resource type="BoxMesh" id="DashFace"]
+material = SubResource("MoldedTrim")
+size = Vector3(1.34, 0.125, 0.10)
+
+[sub_resource type="BoxMesh" id="Vent"]
+material = SubResource("MoldedTrim")
+size = Vector3(0.18, 0.008, 0.018)
+
+[sub_resource type="BoxMesh" id="RadioBody"]
+material = SubResource("Dashboard")
+size = Vector3(0.28, 0.105, 0.035)
+
+[sub_resource type="BoxMesh" id="RadioDial"]
+material = SubResource("DialGlass")
+size = Vector3(0.166, 0.028, 0.006)
+
+[sub_resource type="BoxMesh" id="DialNotch"]
+material = SubResource("InstrumentLine")
+size = Vector3(0.004, 0.021, 0.002)
+
+[sub_resource type="CylinderMesh" id="RadioKnob"]
+material = SubResource("MoldedTrim")
+top_radius = 0.021
+bottom_radius = 0.021
+height = 0.018
+radial_segments = 10
+rings = 0
+
+[sub_resource type="BoxMesh" id="MirrorArm"]
+material = SubResource("MoldedTrim")
+size = Vector3(0.03, 0.043, 0.34)
+
+[sub_resource type="BoxMesh" id="MirrorHousing"]
+material = SubResource("MoldedTrim")
+size = Vector3(0.218, 0.068, 0.028)
+
+[sub_resource type="BoxMesh" id="MirrorFace"]
+material = SubResource("Mirror")
+size = Vector3(0.198, 0.051, 0.006)
+
+[node name="Dashboard" type="Node3D"]
+
+[node name="Top" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.855, 0.975)
+rotation = Vector3(-0.09, 0, 0)
+mesh = SubResource("DashTop")
+
+[node name="FrontTrim" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.77, 0.874)
+mesh = SubResource("DashFace")
+
+[node name="VentLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-0.27, 0.91, 1.032)
+mesh = SubResource("Vent")
+
+[node name="VentRight" type="MeshInstance3D" parent="."]
+position = Vector3(0.27, 0.91, 1.032)
+mesh = SubResource("Vent")
+
+[node name="CabinRadio" type="Node3D" parent="."]
+position = Vector3(-0.052, 0.921, 0.994)
+rotation = Vector3(0.92, 0, 0)
+
+[node name="Housing" type="MeshInstance3D" parent="CabinRadio"]
+mesh = SubResource("RadioBody")
+
+[node name="TuningWindow" type="MeshInstance3D" parent="CabinRadio"]
+position = Vector3(0, 0.022, -0.02)
+mesh = SubResource("RadioDial")
+
+[node name="Needle" type="MeshInstance3D" parent="CabinRadio"]
+position = Vector3(0.027, 0.022, -0.024)
+mesh = SubResource("DialNotch")
+
+[node name="LeftKnob" type="MeshInstance3D" parent="CabinRadio"]
+position = Vector3(-0.104, -0.023, -0.024)
+rotation = Vector3(1.5707963, 0, 0)
+mesh = SubResource("RadioKnob")
+
+[node name="RightKnob" type="MeshInstance3D" parent="CabinRadio"]
+position = Vector3(0.104, -0.023, -0.024)
+rotation = Vector3(1.5707963, 0, 0)
+mesh = SubResource("RadioKnob")
+
+[node name="RearviewMount" type="MeshInstance3D" parent="."]
+position = Vector3(-0.058, 1.326, 0.808)
+rotation = Vector3(0.29, 0, 0)
+cast_shadow = 0
+mesh = SubResource("MirrorArm")
+
+[node name="Rearview" type="MeshInstance3D" parent="."]
+position = Vector3(-0.058, 1.257, 0.968)
+cast_shadow = 0
+rotation = Vector3(-0.075, -0.15, 0)
+mesh = SubResource("MirrorHousing")
+
+[node name="Glass" type="MeshInstance3D" parent="Rearview"]
+position = Vector3(0, 0, -0.015)
+cast_shadow = 0
+mesh = SubResource("MirrorFace")
