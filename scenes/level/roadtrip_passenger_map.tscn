@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environment/navigation/paper_map.png" id="1_paper"]
+
+[sub_resource type="StandardMaterial3D" id="Paper"]
+render_priority = 10
+transparency = 1
+shading_mode = 0
+disable_fog = true
+no_depth_test = true
+depth_draw_mode = 2
+albedo_texture = ExtResource("1_paper")
+
+[sub_resource type="QuadMesh" id="PaperSheet"]
+material = SubResource("Paper")
+size = Vector2(1, 0.7109375)
+
+[node name="PassengerMap" type="MeshInstance3D"]
+rotation = Vector3(-0.165, 0.105, 0.035)
+cast_shadow = 0
+mesh = SubResource("PaperSheet")

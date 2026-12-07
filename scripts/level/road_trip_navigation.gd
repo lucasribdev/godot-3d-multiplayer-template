@@ -5,6 +5,9 @@ const Instruments := preload("res://scripts/ui/road_trip_instruments.gd")
 const FuelHUD := preload("res://scripts/vehicles/fuel_yard_hud.gd")
 const GARAGE_STREAM := preload("res://assets/environment/navigation/garage_radio.wav")
 const REPEATER_STREAM := Yard.REPEATER_STREAM
+const PASSENGER_MAP := preload("res://scenes/level/roadtrip_passenger_map.tscn")
+const FRONT_PASSENGER := 1
+const PAPER_DEPTH := 0.42
 const RADIO_MESSAGE := (
 	"Se alguém estiver ouvindo, abasteçam no posto velho. Procurem a caixa-d’água azul e sigam até o repetidor da serra. "
 	+ "Quando chegarem, liguem o rádio de lá."
@@ -18,6 +21,7 @@ var _heard_radio := false
 var _heard_repeater := false
 var _radio_delay := 0.7
 var _caption_remaining := 0.0
+var _passenger_map: MeshInstance3D
 
 @onready var _map: TextureRect = $HUD/Map
 @onready var _controls: Label = $HUD/Controls
@@ -62,8 +66,50 @@ func _process(delta: float) -> void:
 	_caption.get_parent().visible = active and _caption_remaining > 0.0
 	if not active:
 		_map.hide()
+	_update_passenger_map(player if active else null)
 	if available and _yard.fuel_state_ready():
 		_update_radio(delta)
+
+
+func _update_passenger_map(player: Character) -> void:
+	var camera: Camera3D
+	if (
+		_map.visible
+		and is_instance_valid(player)
+		and player.is_in_vehicle
+		and player._spring_arm_offset.is_first_person
+		and _yard.seats.seat_of(player.get_multiplayer_authority()) == FRONT_PASSENGER
+	):
+		camera = get_viewport().get_camera_3d()
+
+	# Keep the HUD map as the fallback outside the front passenger's cabin view.
+	var show_paper := camera != null
+	_map.self_modulate.a = 0.0 if show_paper else 1.0
+	var caption_panel := _caption.get_parent() as Control
+	caption_panel.anchor_left = 0.04 if show_paper else 0.31
+	caption_panel.anchor_right = 0.49 if show_paper else 0.68
+
+	if not show_paper:
+		if is_instance_valid(_passenger_map):
+			_passenger_map.hide()
+		return
+
+	if not is_instance_valid(_passenger_map):
+		_passenger_map = PASSENGER_MAP.instantiate()
+		camera.add_child(_passenger_map)
+	elif _passenger_map.get_parent() != camera:
+		_passenger_map.reparent(camera, false)
+
+	# Fit the sheet in the lower part of the windshield at different aspect ratios.
+	var screen := get_viewport().get_visible_rect().size
+	var center := screen * Vector2(0.75, 0.707)
+	var aspect := _map.texture.get_size().aspect()
+	var half_width := minf(screen.x * 0.205, screen.y * 0.177 * aspect)
+	var center_local := camera.to_local(camera.project_position(center, PAPER_DEPTH))
+	var edge_local := camera.to_local(camera.project_position(center + Vector2(half_width, 0), PAPER_DEPTH))
+	_passenger_map.position = center_local
+	_passenger_map.scale = Vector3.ONE * (2.0 * (edge_local.x - center_local.x))
+	_passenger_map.show()
 
 
 func _update_radio(delta: float) -> void:
@@ -210,3 +256,4 @@ func _reset_navigation() -> void:
 	_radio.stop()
 	_caption.get_parent().hide()
 	_map.hide()
+	_update_passenger_map(null)
