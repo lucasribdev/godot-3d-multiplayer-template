@@ -9,6 +9,8 @@
 [ext_resource type="Material" path="res://assets/environment/workshop/metal_estrutura.tres" id="5_metal_estrutura"]
 [ext_resource type="Texture2D" path="res://assets/environment/workshop/marcas_piso.png" id="6_wear"]
 
+[ext_resource type="Texture2D" path="res://assets/environment/workshop/reboco.png" id="7_station_plaster"]
+
 [sub_resource type="StandardMaterial3D" id="Material_Floor"]
 albedo_color = Color(0.35, 0.4, 0.3, 1)
 roughness = 0.93
@@ -62,8 +64,12 @@ albedo_color = Color(0.63, 0.46, 0.24, 1)
 roughness = 0.97
 
 [sub_resource type="StandardMaterial3D" id="Material_CanopyOchre"]
-albedo_color = Color(0.66, 0.395, 0.155, 1)
-roughness = 0.88
+albedo_color = Color(0.95, 0.65, 0.29, 1)
+albedo_texture = ExtResource("7_station_plaster")
+roughness = 0.93
+uv1_triplanar = true
+uv1_scale = Vector3(0.68, 0.68, 0.68)
+uv1_world_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="Material_StationPaint"]
 albedo_color = Color(0.31, 0.361, 0.265, 1)
@@ -253,35 +259,35 @@ size = Vector3(9.2, 0.28, 9.8)
 size = Vector3(9.2, 0.28, 9.8)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost0"]
-material = SubResource("Material_GaragePlaster")
+material = SubResource("Material_CanopyOchre")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost0"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost1"]
-material = SubResource("Material_GaragePlaster")
+material = SubResource("Material_CanopyOchre")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost1"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost2"]
-material = SubResource("Material_GaragePlaster")
+material = SubResource("Material_CanopyOchre")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost2"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_CanopyPost3"]
-material = SubResource("Material_GaragePlaster")
+material = SubResource("Material_CanopyOchre")
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxShape3D" id="Shape_CanopyPost3"]
 size = Vector3(0.33, 4.2, 0.33)
 
 [sub_resource type="BoxMesh" id="Mesh_StationShop"]
-material = SubResource("Material_GaragePlaster")
+material = ExtResource("2_reboco")
 size = Vector3(4.8, 2.9, 6)
 
 [sub_resource type="BoxShape3D" id="Shape_StationShop"]
