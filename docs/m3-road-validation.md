@@ -3,8 +3,8 @@
 1. Execute o projeto com F5 no Godot 4.7-stable. Use **Hospedar** para jogar solo ou abrir uma partida. Os clientes usam **Entrar** com o endereço do anfitrião e, quando necessário, `:porta`. O anfitrião continua ouvindo UDP 8080.
 2. Hospede. Ouça a transmissão da garagem e use N para repetir a mesma pista legendada. O painel de ação à esquerda mostra o que está ao alcance. A pé, use Shift para correr e Espaço para dar um salto baixo. Na garagem, pegue o mapa de papel na bancada com R para liberar M para o grupo. Pegue a roda Asfalto solta com R, aproxime-se do R1 dianteiro direito e pressione R de novo. As outras três já estão montadas. A perua só tem tração com os quatro encaixes ocupados. Use 1 junto ao banco do condutor. Os assentos de passageiros usam 2–4. Siga na direção da placa **POSTO**. W acelera, A/D viram, Espaço freia e F permite sair quando o carro para.
 3. Pare na vaga sob a cobertura âmbar do posto. A pé, use R para pegar o galão sob a placa **GALÃO** e R de novo junto ao bocal da perua parada. A troca de rodas é opcional. Para trocar, libere a mão com X, retire com R a roda do encaixe escolhido e use X na área **RODAS RETIRADAS** para deixá-la acessível. Na fileira **RODAS · TODO TERRENO**, use R para pegar uma das quatro e instale-a com R no encaixe vazio. Saia com quatro Asfalto, quatro Todo Terreno ou uma mistura. Em dupla, uma pessoa pode abastecer enquanto a outra cuida das rodas.
-4. Na bifurcação, **ASFALTO · CONTORNO** leva para a esquerda e **BARRO · SUBIDA** para a direita. Antes da subida há um recuo à direita, marcado **RECUO / RETORNO**, para frear, manobrar e voltar ao posto ou tentar de novo. Asfalto tem mais aderência no seco e Todo Terreno no barro. Com o papel recolhido, M mostra a garagem, o posto, o recuo e a caixa-d’água azul, que fica junto à chegada. Um passageiro pode consultar o mapa enquanto o condutor mantém o controle. Após a convergência, passe sob a placa **PÁTIO DO REPETIDOR** e pare na área pavimentada com quatro rodas montadas e o abastecimento feito.
-5. Estacionar prepara a chegada. Pressione F para desembarcar e vá ao painel do repetidor, ao lado da caixa-d’água azul. Quando aparecer **R · Acionar repetidor**, pressione R. Os demais jogadores podem estar embarcados ou a pé no pátio, incluindo o caminho até o painel. Quem estiver fora mantém o aviso **Aguardando o grupo**. Quando essa pessoa retornar ou desconectar, o grupo pode acionar o painel. A primeira ativação válida exibe o resultado compartilhado e toca a última transmissão com legenda uma vez por jogador, inclusive para quem entrar depois. Combustível em litros aparece no resultado para quem estiver embarcado.
+4. Na bifurcação, siga **ASFALTO · CONTORNO** pela esquerda ou **BARRO · SUBIDA** pela direita. Pelo asfalto, use o centro da faixa entre as defensas. Pelo barro, use o **RECUO / RETORNO** antes da subida para manobrar e tente com Todo Terreno para obter mais tração. Os dois ramais passam pela **Casa de manutenção**. Pegue a bateria com R e guarde-a com H no porta-malas. Depois passe sob a placa **PÁTIO DO REPETIDOR** e pare na área pavimentada com as quatro rodas montadas e o abastecimento feito. Um passageiro pode consultar o mapa coletado enquanto o condutor mantém o controle.
+5. Pressione F para desembarcar, retire a bateria com H e leve-a ao painel junto à caixa-d’água azul. Use **R · Instalar bateria**. Os demais jogadores podem ficar embarcados ou a pé no pátio, incluindo o caminho até o painel. O aviso **Aguardando o grupo** aparece enquanto alguém conectado estiver fora. Repita a tentativa se essa pessoa voltar ou sair da sessão. A instalação inicia uma transmissão legendada por jogador, inclusive para quem entrar depois. O host publica o resultado após a duração da fala e cada jogador vê o resultado depois da transmissão local. Combustível em litros aparece para quem estiver embarcado.
 6. Para encerrar a sessão, pressione Esc e escolha **Voltar ao menu**. A tela de **Hospedar** e **Entrar** reaparece. Se o anfitrião encerrar a sessão, os clientes também retornam a esse menu. Se faltar combustível e o galão estiver fora de alcance, o anfitrião pode usar esse mesmo menu para recomeçar.
 
 
@@ -40,8 +40,8 @@ o pátio estão indicados no mapa de papel. A bateria está no piso, em frente
 Com dois espaços ocupados, H recusa a bateria e ela fica na mão. Solte-a com
 X no pátio plano. Retire uma das cargas com H, deixe-a no piso e volte
 para pegar e guardar a bateria. Pode retornar para recuperar o item deixado.
-O mesmo ID segue no porta-malas até o pátio do repetidor. A conclusão pelo
-rádio continua disponível nas condições atuais.
+O mesmo ID segue no porta-malas até o pátio e permanece na prateleira do
+repetidor depois que a bateria é instalada.
 
 A prova solo dirige por ambos os ramais até o recuo da casa, testa a lotação
 com dois galões e leva a bateria em espaços diferentes até o repetidor.
@@ -66,7 +66,7 @@ Use coordenadas locais de `Environment/RoadTrip`, com Y para cima e Z positivo s
 | `Anchors/StationParking` | (6,2, 0,56, 53,8), orientado para +Z. Largura livre de cerca de 6,7 m entre os postes. |
 | `Anchors/FuelCanStart` | (8,9, 0,18, 55,7). O galão atual está em `WheelYard/FuelCan`. |
 | Bocal funcional | `Environment/Vehicle/FuelFiller`, posição local (−0,88, 0,43, −0,98) no chassi atual. Alcance de 2 m. A bomba antiga é um obstáculo fixo do cenário. |
-| Bifurcação e convergência | `Anchors/Fork` em Z = 66 m e `Anchors/Merge` em Z = 144 m. Asfalto com 8 m de largura e 96,3 m pelo eixo. Barro com 6,8 m de largura e 81,6 m pelo eixo, com ganho de 3 m de altura. |
+| Bifurcação e convergência | `Anchors/Fork` em Z = 66 m e `Anchors/Merge` em Z = 144 m. Asfalto com 8 m de largura usual e 96,3 m pelo eixo. As defensas deixam 4,20 m livres entre Z = 99 e 110 m, com chassi de 1,62 m. Barro com 6,8 m de largura e 81,6 m pelo eixo, com ganho de 3 m de altura. |
 | `Anchors/DirtTurnaround` | (−15,5; 0,035; 79,5). Recuo antes da subida, com 11,2 × 11 m de piso plano. |
 | `Anchors/MaintenanceParking` | (5,7; 0,56; 152,3), área plana conectada à saída dos dois ramais. Bateria no piso em (12; 0,15; 151,25). |
 | `Anchors/Finish` | (0; 0; 159,5). O pátio pavimentado tem 24 × 30 m. A zona de estacionamento vai até 11 m depois do pórtico e até 4,8 m para cada lado. |
@@ -90,16 +90,45 @@ abastece, confirma o acesso aos quatro pneus e usa R/X para trocar e deixar
 os pneus retirados na área pintada. A prova cooperativa usa host jogável e
 cliente ENet locais. Os dois disputam o galão. O cliente abastece enquanto
 o host instala uma Todo Terreno, e ambos conferem os quatro IDs montados
-e o volume do tanque e do galão. O cliente consulta o mapa durante o caminho
-e um terceiro processo recebe a montagem, a legenda final e o resultado
-ao entrar depois.
-As regressões também cobrem recuperação, interações bloqueadas por paredes,
-porta-malas e desembarque de quatro ocupantes. A prova de chegada dedicada
-mantém alguém fora do pátio, rejeita o acionamento nesse estado e confirma
-que a desconexão libera o painel sem disparar o fim. Dois clientes a pé
-disputam o acionamento e recebem o mesmo resultado. As seis travessias solo
-confirmam que o motorista pode sair e concluir, e que estacionar, pedir
-novamente ou pressionar N depois do resultado não repete o final.
+e o volume do tanque e do galão. O passageiro usa o mapa no trajeto.
+O host guarda a bateria na casa e o cliente retira e instala no repetidor.
+Um terceiro processo entra durante a transmissão e verifica bateria montada,
+mapa coletado, legenda e o mesmo resultado após sua reprodução.
+
+A prova dedicada mantém alguém fora do pátio, rejeita a instalação e confirma
+que a desconexão libera o painel. Dois clientes a pé enviam o pedido e somente
+o portador efetua a instalação. O resultado chega aos dois após a transmissão.
+Em solo, o motorista pode desembarcar e concluir em ambas as rotas. Estacionar,
+tentar com a mão vazia ou fora de alcance mantém a viagem em andamento.
+Pedidos repetidos e N preservam uma única reprodução do final.
+
+## Comparação no barro (#72)
+
+Partida equivalente em repouso, na subida, com chassi em X = −8 m,
+Z = 98,963 m, tanque com 0,800 L, direção neutra e acelerador a fundo por
+150 passos a 60 Hz. A aderência é a média dos quatro pneus em contato no
+ponto inicial. A redução de aderência no trecho inclinado entra e sai
+gradualmente entre Z = 89 e 113 m.
+
+| Montagem | Aderência média | Avanço em Z em 2,5 s |
+| --- | ---: | ---: |
+| 4 Asfalto | 0,340 | 11,929 m |
+| 4 Todo Terreno | 1,520 | 12,961 m |
+
+Com quatro Asfalto, o roteiro automatizado concluiu pelas duas rotas,
+com parada na casa, inversão de marcha, bateria e transmissão final.
+O tempo de direção abaixo inclui a preparação da automação no posto
+e na casa e termina com a perua estacionada no pátio.
+
+| Rota | Bifurcação–convergência | Garagem–estacionamento | Combustível na chegada |
+| --- | ---: | ---: | ---: |
+| Asfalto | 19,333 s | 50,333 s | 0,132 L |
+| Barro | 15,450 s | 46,183 s | 0,122 L |
+
+No primeiro playtest, compare a retomada na subida com as duas montagens e
+registre o tempo da sessão humana separadamente, incluindo a exploração,
+as decisões de carga e a transmissão. Forward+ e duas máquinas seguem
+pendentes.
 
 ## Tempos de referência da serra (#61)
 

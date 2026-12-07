@@ -14,6 +14,7 @@ var _seats: VehicleSeats
 var _road: Node3D
 var _player: Character
 var _start_tick: int
+var _parked_tick: int
 var _station_tick: int
 var _high_point: float
 var _contact_grip_confirmed: bool
@@ -22,6 +23,9 @@ var _split_tick: int
 var _merge_tick: int
 var _split_entry: Vector4
 var _split_fuel: float
+var _asphalt_climb_grip := 0.0
+var _asphalt_climb_gain := 0.0
+var _asphalt_climb_start := Vector3.ZERO
 
 @onready var _tree := get_tree()
 
@@ -48,11 +52,8 @@ func _run() -> void:
 		for terrain_count: int in [0, 2, 4]:
 			if not await _drive_route(branch, terrain_count):
 				return
-			if branch == "Dirt" and terrain_count == 0 and not await _check_surface_border():
+			if branch == "Dirt" and not await _check_dirt_extras(terrain_count):
 				return
-			if branch == "Dirt" and terrain_count == 2:
-				if not await _check_turnaround() or not await _check_recovery():
-					return
 			var main_menu_button: Button = _level.pause_menu.get_node("Overlay/Panel/MarginContainer/Buttons/MainMenu")
 			main_menu_button.pressed.emit()
 			await _tree.process_frame
@@ -63,6 +64,7 @@ func _run() -> void:
 					and not multiplayer.has_multiplayer_peer()
 					and _level.players_container.get_child_count() == 0
 					and not _yard.completed
+					and _yard._pending_result.is_empty()
 					and not _level.get_node("Navigation")._heard_repeater
 					and _yard._trip_start_msec < 0
 					and _yard.battery.location == Yard.Carryable.Location.GROUND
@@ -73,6 +75,12 @@ func _run() -> void:
 				return
 	print("PASS RoadTrip startup menu, Host, both routes and return to menu")
 	_tree.quit(0)
+
+
+func _check_dirt_extras(terrain_count: int) -> bool:
+	if terrain_count == 2:
+		return await _check_turnaround() and await _check_recovery()
+	return await _compare_climb(terrain_count) and (terrain_count != 0 or await _check_surface_border())
 
 
 func _start_trip() -> bool:
@@ -190,7 +198,7 @@ func _drive_route(branch: String, terrain_count: int) -> bool:
 	_merge_tick = -1
 	_high_point = 0.0
 	_contact_grip_confirmed = false
-	_maintenance_slot = (0 if branch == "Asphalt" else 1) if terrain_count == 0 else -1
+	_maintenance_slot = 0 if branch == "Asphalt" else 1
 	if not await _start_trip() or not _check_layout():
 		return false
 	var car := _seats.vehicle
@@ -259,7 +267,10 @@ func _observe_surface(car: Vehicle, branch: String) -> void:
 	for index in _yard._sockets.size():
 		var socket := _yard._sockets[index]
 		var wheel := _yard._installed(index)
-		var expected := wheel.loose_grip if branch == "Dirt" else wheel.tire_grip
+		var expected := wheel.tire_grip
+		if branch == "Dirt":
+			var climb := _yard._climb_weight(socket.get_contact_point())
+			expected = wheel.loose_grip * lerpf(1.0, Yard.CLIMB_GRIP_SCALE, climb)
 		if not socket.is_in_contact() or not is_equal_approx(socket.wheel_friction_slip, expected):
 			return
 	_contact_grip_confirmed = true
@@ -355,7 +366,7 @@ func _service_maintenance() -> bool:
 		await _tree.physics_frame
 	if not _check(not _player.is_in_vehicle, "the maintenance apron supports disembarking"):
 		return false
-	if not await _swap_for_battery() or not await _board_driver():
+	if not await _recover_loose_battery() or not await _swap_for_battery() or not await _board_driver():
 		return false
 	return await _reverse_from_maintenance()
 
@@ -372,6 +383,20 @@ func _reverse_from_maintenance() -> bool:
 	var parked := await _parked()
 	Input.action_release("jump")
 	return _check(parked and car.global_position.x < 1.2, "reverse onto the shared approach before the gate")
+
+
+func _recover_loose_battery() -> bool:
+	var battery := _yard.battery
+	battery.global_position = Vector3(0.0, 0.56, 190.0)
+	for _tick in 3:
+		await _tree.physics_frame
+	return _check(
+		(
+			battery.location == Yard.Carryable.Location.GROUND
+			and battery.global_position.distance_to(battery.spawn_pose.origin) < 2.0
+		),
+		"the loose battery recovers to the house without being duplicated",
+	)
 
 
 func _swap_for_battery() -> bool:
@@ -544,6 +569,7 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 	Input.action_release("jump")
 	var car := _seats.vehicle
 	await _tree.physics_frame
+	_parked_tick = Engine.get_physics_frames()
 	var parking_valid := _yard._ready_at_finish() and not _yard.completed
 	if not _check(parking_valid and _seats._drive._pose_epoch == epoch, "parking does not complete the trip"):
 		return false
@@ -565,7 +591,7 @@ func _finish(branch: String, length: float, epoch: int) -> bool:
 	_print_route_measurement(branch)
 	print(
 		(
-			"PASS %s | %.1f m driven | finish %s | %.3f L | solo driver exited and activated repeater"
+			"PASS %s | %.1f m driven | finish %s | %.3f L | solo driver installed the battery and received the transmission"
 			% [branch, length, car.global_position, _yard._result.fuel_liters]
 		)
 	)
@@ -585,31 +611,65 @@ func _activate_on_foot() -> bool:
 		"solo driver can exit, and the panel cannot be activated from the car",
 	):
 		return false
-	_player.global_position = _yard.repeater_panel.global_position + Vector3(0, -0.85, -0.8)
-	await _press_interaction(KEY_R, "R · Acionar repetidor")
+	var panel := _yard.repeater_panel.global_position + Vector3(0, -0.85, -0.8)
+	_player.global_position = panel
+	await _press_interaction(KEY_R, "R · Ver painel do repetidor")
+	if not _check(
+		_yard.interaction_notice() == Yard.MESSAGES[Yard.Result.REPEATER_BATTERY] and not _yard.completed,
+		"reachable panel rejects an empty hand",
+	):
+		return false
+	await _approach_trunk(_maintenance_slot)
+	await _press_interaction(KEY_H, "H · Retirar do espaço %d" % (_maintenance_slot + 1))
+	if not _check(
+		_yard._holds_battery(1) and _yard._check_repeater(_player) == Yard.Result.REPEATER_REACH,
+		"the same battery is in hand but still out of reach",
+	):
+		return false
+	_player.global_position = panel
+	return await _check_transmission()
+
+
+func _check_transmission() -> bool:
+	var revision := _yard._battery_revision
+	await _press_interaction(KEY_R, "R · Instalar bateria")
 	var navigation: Navigation = _level.get_node("Navigation")
 	for _step in 6:
 		await _tree.process_frame
-	var remaining := navigation._caption_remaining
-	var first_result := _yard._result.duplicate()
-	_yard._queue_request({"peer": 1, "repeater": true})
-	await _press_interaction(KEY_N)
-	return _check(
+	if not _check(
 		(
-			_yard.completed
-			and _yard._result == first_result
+			_yard.battery_installed()
+			and _yard._battery_revision == revision + 1
+			and _yard.battery.holder_peer == 0
+			and _yard.battery.collision_layer == 0
+			and _yard.battery.global_transform.is_equal_approx(_yard.repeater_battery_mount.global_transform)
+			and not _yard.completed
 			and navigation._heard_repeater
 			and navigation._caption.text == Navigation.REPEATER_MESSAGE
+			and navigation._caption.get_parent().visible
 			and navigation._radio.stream == Navigation.REPEATER_STREAM
-			and navigation._caption_remaining < remaining
 		),
-		"R completes once and duplicate activation or N cannot restart the final audio and caption",
-	)
+		"the unique battery occupies the mount while the caption plays and the result is pending",
+	):
+		return false
+	var remaining := navigation._caption_remaining
+	_yard._queue_request({"peer": 1, "repeater": true})
+	await _press_interaction(KEY_N)
+	if not _check(
+		_yard._battery_revision == revision + 1 and navigation._caption_remaining < remaining and not _yard.completed,
+		"duplicate installation and N cannot restart the transmission",
+	):
+		return false
+	for _step in ceili(Navigation.REPEATER_STREAM.get_length() * Engine.physics_ticks_per_second) + 20:
+		if _yard.completed and navigation._caption_remaining <= 0.0:
+			break
+		await _tree.physics_frame
+	return _check(_yard.completed and navigation._caption_remaining <= 0.0, "result after the transmission")
 
 
 func _print_route_measurement(branch: String) -> void:
 	var hz := float(Engine.physics_ticks_per_second)
-	var arrival := Engine.get_physics_frames()
+	var arrival := _parked_tick
 	print(
 		(
 			(
@@ -656,6 +716,7 @@ func _check_turnaround() -> bool:
 	if not await _board_driver():
 		return false
 	var car := _seats.vehicle
+	car.fuel_tank.accept_fuel(car.fuel_tank.capacity_liters)
 	var bay: Marker3D = _road.get_node("Anchors/DirtTurnaround")
 	var approach := Vector3(-7.0, 0.62, 75.0)
 	var heading := approach.direction_to(Vector3(bay.global_position.x, approach.y, bay.global_position.z))
@@ -696,6 +757,51 @@ func _check_turnaround() -> bool:
 		print("PASS retreat | drive to the bay, stop and reverse to the dirt entrance")
 		return true
 	return false
+
+
+func _compare_climb(terrain_count: int) -> bool:
+	# Both runs start on the real slope, stationary, with a full tank and zero steering.
+	if not await _board_driver():
+		return false
+	var car := _seats.vehicle
+	var tank := car.fuel_tank
+	tank.accept_fuel(tank.capacity_liters)
+	const START := Vector3(-8.0, 2.10, 99.0)
+	_seats._drive.teleport(Transform3D(Basis.IDENTITY, START))
+	Input.action_press("jump")
+	for _tick in 90:
+		await _tree.physics_frame
+	if not _check(
+		_seats.is_parked() and car.global_position.distance_to(START) < 0.8,
+		"equal climb staging: %s, velocity %s" % [car.global_position, car.linear_velocity],
+	):
+		return false
+	var start := car.global_position
+	var entry_fuel := tank.level_liters
+	var grip := 0.0
+	for socket in _yard._sockets:
+		if not _check(socket.is_in_contact(), "all four tires contact the steep mud"):
+			return false
+		grip += socket.wheel_friction_slip / 4.0
+	Input.action_release("jump")
+	Input.action_press("move_forward")
+	for _tick in 150:
+		await _tree.physics_frame
+	Input.action_release("move_forward")
+	print(
+		(
+			"CLIMB %s | entry %s %.3f L | full throttle 2.50 s from rest | mean grip %.3f | forward gain %.3f m"
+			% [_yard.wheel_setup_text(), start, entry_fuel, grip, car.global_position.z - start.z]
+		)
+	)
+	if terrain_count == 0:
+		_asphalt_climb_grip = grip
+	elif not _check(grip > _asphalt_climb_grip * 1.5, "Todo Terreno has higher measured grip under equal conditions"):
+		return false
+	Input.action_press("jump")
+	var parked := await _parked()
+	Input.action_release("jump")
+	return parked
 
 
 func _check_surface_border() -> bool:
@@ -741,7 +847,6 @@ func _check_recovery() -> bool:
 	var outside := Vector3(0.0, 0.56, 190.0)
 	wheel.global_position = outside
 	_yard.can.global_position = outside
-	_yard.battery.global_position = outside
 	_seats._drive.teleport(Transform3D(Basis.IDENTITY, outside))
 	for _tick in 120:
 		if (
@@ -751,10 +856,10 @@ func _check_recovery() -> bool:
 			and _player.global_position.distance_to(_seats.vehicle.global_position) < 10.0
 			and _yard._in_yard(wheel.global_position)
 			and _yard._in_yard(_yard.can.global_position)
-			and _yard.battery.location == Yard.Carryable.Location.GROUND
-			and _yard.battery.global_position.distance_to(_yard.battery.spawn_pose.origin) < 2.0
+			and _yard.battery_installed()
+			and _yard.battery.global_transform.is_equal_approx(_yard.repeater_battery_mount.global_transform)
 		):
-			print("PASS recovery | vehicle, occupied seat, wheel, can and unique battery")
+			print("PASS recovery | vehicle, occupant, wheel and can recover; installed battery stays mounted")
 			return true
 		await _tree.physics_frame
 	return _check(false, "vehicle, occupant and dropped resources return from outside the road bounds")
@@ -799,6 +904,15 @@ func _check_layout() -> bool:
 	var pump := _ray(Vector3(10.6, 2.6, 55.4), Vector3(10.6, 0.2, 55.4))
 	var ridge := _ray(Vector3(1.9, 10, 111), Vector3(1.9, -1, 111))
 	var boundary := _ray(Vector3(0, 0.5, 186), Vector3(0, 0.5, 190))
+	var west := _ray(Vector3(24, 0.35, 104), Vector3(20, 0.35, 104))
+	var east := _ray(Vector3(24, 0.35, 104), Vector3(28, 0.35, 104))
+	if not _check(west.has("position") and east.has("position"), "asphalt narrowing has physical sides"):
+		return false
+	var gap: float = east.position.x - west.position.x
+	var shell_width := (_seats.vehicle.get_node("ChassisShape").shape as BoxShape3D).size.x
+	if not _check(is_equal_approx(gap, 4.2) and gap - shell_width > 2.0, "clear lane fits the wagon"):
+		return false
+	print("NARROW | 11.0 m length | %.2f m between walls | %.2f m chassis" % [gap, shell_width])
 	return _check(
 		(
 			old_wall.get("collider") == roadbed

@@ -30,6 +30,8 @@ enum Result {
 	REPEATER_COMPLETE,
 	BATTERY_TAKEN,
 	BATTERY_DROPPED,
+	REPEATER_BATTERY,
+	REPEATER_INSTALLED,
 }
 
 const Carryable := preload("res://scripts/vehicles/yard_carryable.gd")
@@ -65,7 +67,9 @@ const MESSAGES := {
 	Result.REPEATER_PREPARATION: "Abasteça a perua e monte as quatro rodas antes de acionar o repetidor.",
 	Result.REPEATER_PARKING: "Pare a perua no pátio depois do pórtico.",
 	Result.REPEATER_GROUP: "Aguarde o grupo no pátio para acionar o repetidor.",
-	Result.REPEATER_COMPLETE: "O repetidor já foi acionado.",
+	Result.REPEATER_COMPLETE: "A bateria já foi instalada no repetidor.",
+	Result.REPEATER_BATTERY: "Leve a bateria reserva na mão até o painel.",
+	Result.REPEATER_INSTALLED: "Bateria conectada ao repetidor.",
 	Result.BATTERY_TAKEN: "Bateria na mão.",
 	Result.BATTERY_DROPPED: "Bateria deixada no chão.",
 }

@@ -422,7 +422,7 @@ func _contest_map_as_client() -> bool:
 func _finish_together() -> bool:
 	if not await _wait(func(): return _yard.refueled and _flag("duo-boarded"), "client refueled and opened the map"):
 		return false
-	if not await _drive_leg(_route_points(["Dirt", "Arrival"]), 7.0) or not await _wait_for_repeater():
+	if not await _drive_via_maintenance() or not await _wait_for_repeater():
 		return false
 	var objective: Label = _level.get_node("Navigation/HUD/Objective/Text/Line")
 	if not await _wait(
@@ -434,11 +434,40 @@ func _finish_together() -> bool:
 	_mark("result-ready")
 	if not await _wait(func(): return _flag("duo-arrived"), "client received the same result"):
 		return false
-	_mark("join-late")
-	if not await _wait(func(): return _flag("late-result"), "late client received the result", 12000):
+	if not await _wait(func(): return _flag("late-result"), "late client received the result", 16000):
 		return false
 	print("SMOKE two-player journey, passenger map open while driving, and identical result for all peers")
 	return true
+
+
+func _drive_via_maintenance() -> bool:
+	var bay: Marker3D = _level.get_node("Environment/RoadTrip/Anchors/MaintenanceParking")
+	var approach := _route_points(["Dirt"])
+	approach.append_array([Vector3(0.4, 0, 147.3), Vector3(2.6, 0, 149.9), bay.global_position])
+	if not await _drive_leg(approach, 5.1) or not await _exit(false):
+		return false
+	var actor := _yard._actor(_local_peer)
+	actor.global_position = _yard.battery.global_position + Vector3(-0.75, -0.12, -0.26)
+	await _tree.physics_frame
+	_press_interaction(KEY_R)
+	if not await _wait(func(): return _yard._holds_battery(_local_peer), "host picks up battery at the house"):
+		return false
+	actor.global_position = _seats.vehicle.to_global(Vector3(0.72, -0.33, -2.34))
+	await _tree.physics_frame
+	_press_interaction(KEY_H)
+	if not await _wait(func(): return _yard._trunk_item(0) == _yard.battery, "host stows battery before driving"):
+		return false
+	print("SMOKE battery picked up at the house and stowed")
+	if not await _board(0, false):
+		return false
+	Input.action_press("move_backward", 0.78)
+	var reversed := await _wait(func(): return _seats.vehicle.global_position.x < 0.9, "reverse from maintenance")
+	Input.action_release("move_backward")
+	Input.action_press("jump")
+	var parked := await _wait(_seats.is_parked, "settled after reversing")
+	Input.action_release("jump")
+	var arrival := _route_points(["Arrival"])
+	return reversed and parked and await _drive_leg(arrival.slice(1), 3.6)
 
 
 func _wait_for_repeater() -> bool:
@@ -447,7 +476,13 @@ func _wait_for_repeater() -> bool:
 	_mark("parked-for-repeater")
 	if not await _wait_for_interaction_pose(_yard.repeater_panel, "repeater"):
 		return false
-	return await _wait(func(): return _yard.completed, "remote walker activated the repeater")
+	if not await _wait(_yard.battery_installed, "remote walker installed the battery"):
+		return false
+	if not _check(not _yard.completed and _yard._trunk_item(0) == null, "battery leaves cargo before the result"):
+		return false
+	_mark("join-late")
+	print("SMOKE remote battery installation committed; result waits for final transmission")
+	return await _wait(func(): return _yard.completed, "host published the result after the transmission", 12000)
 
 
 func _heard_final() -> bool:
@@ -477,9 +512,16 @@ func _service_as_client() -> bool:
 
 
 func _activate_as_client() -> bool:
-	if not await _wait(func(): return _flag("parked-for-repeater"), "host parked in the repeater yard", 24000):
+	if not await _wait(func(): return _flag("parked-for-repeater"), "host parked in the repeater yard", 45000):
 		return false
 	if not await _exit(false):
+		return false
+	var actor := _yard._actor(_local_peer)
+	actor.global_position = _seats.vehicle.to_global(Vector3(0.72, -0.33, -2.34))
+	if not await _wait(func(): return "H · Retirar do espaço 1" in _yard.controls_hint, "battery in reachable trunk"):
+		return false
+	_press_interaction(KEY_H)
+	if not await _wait(func(): return _yard._holds_battery(_local_peer), "client withdrew the same battery"):
 		return false
 	var point := _yard.repeater_panel.global_position + Vector3(0.0, -0.85, -0.8)
 	if not await _move_client_to(point, "repeater"):
@@ -502,12 +544,22 @@ func _check_late_result() -> bool:
 		"late client sees the station tire installed in R1",
 	):
 		return false
-	return await _check_copied_result("late-result", 6500, map)
+	if not await _wait(
+		func(): return _yard.battery_installed() and _heard_final() and not _shows_arrival(),
+		"late player sees installed battery, hears the final broadcast before the result",
+	):
+		return false
+	return await _check_copied_result("late-result", 12000, map)
+
+
+func _shows_arrival() -> bool:
+	var label: Label = _level.get_node("Navigation/HUD/Objective/Text/Line")
+	return "Viagem concluída" in label.text
 
 
 func _check_copied_result(acknowledgment: String, timeout_ms: int, map: TextureRect = null) -> bool:
 	if not await _wait(
-		func(): return _yard.completed and _flag("result-ready") and _heard_final(),
+		func(): return _yard.completed and _flag("result-ready") and _heard_final() and _shows_arrival(),
 		"journey result and final caption received",
 		timeout_ms
 	):

@@ -56,6 +56,8 @@ func _run_host() -> bool:
 	_yard._publish_change(wheel)
 	_yard._publish_journey(true, {})
 	_seats._drive.teleport(Transform3D(Basis.IDENTITY, Vector3(0, 0.56, 164)))
+	_yard.battery.place(Yard.Carryable.Location.GROUND, Transform3D(Basis.IDENTITY, INSIDE_BOB + Vector3(0, 0.06, 0.8)))
+	_yard._publish_battery()
 	_mark("ready")
 	if not await _hold_arrival_for_walkers():
 		return false
@@ -71,7 +73,19 @@ func _verify_shared_finish() -> bool:
 	_mark("try-repeater")
 	if not await _wait(_both_at_repeater, "two walkers reached the panel"):
 		return false
+	var revision := _yard._battery_revision
 	_mark("press-together")
+	if not await _wait(_yard.battery_installed, "the battery holder's installation was accepted"):
+		return false
+	if not _check(
+		not _yard.completed and _yard._battery_revision == revision + 1,
+		"one installation, no result during the transmission",
+	):
+		return false
+	return await _verify_result(revision)
+
+
+func _verify_result(revision: int) -> bool:
 	if not await _wait(
 		func(): return _yard.completed and _flag("alice-result") and _flag("bob-result"), "shared finish result"
 	):
@@ -81,6 +95,7 @@ func _verify_shared_finish() -> bool:
 	if not _check(
 		(
 			denied == 1
+			and _yard._battery_revision == revision + 1
 			and host_result == FileAccess.get_file_as_string(_control.path_join("alice-result"))
 			and host_result == FileAccess.get_file_as_string(_control.path_join("bob-result"))
 		),
@@ -96,7 +111,7 @@ func _both_at_repeater() -> bool:
 	var arrived := 0
 	for peer in Network.players:
 		var actor := _yard._actor(peer)
-		if actor != null and _yard._check_repeater(actor) == Yard.Result.OK:
+		if actor != null and _yard._check_repeater(actor) in [Yard.Result.OK, Yard.Result.REPEATER_BATTERY]:
 			arrived += 1
 	return arrived == 2
 
@@ -165,9 +180,14 @@ func _run_client(role: String) -> bool:
 func _try_while_group_is_outside() -> bool:
 	if not await _wait(func(): return _flag("bob-returned"), "host saw the returning walker"):
 		return false
+	if not await _wait(func(): return _yard.controls_hint == "R · Pegar bateria", "battery within reach for Bob"):
+		return false
+	_yard._request_battery.rpc_id(1, true, _yard._battery_revision)
+	if not await _wait(func(): return _yard._holds_battery(multiplayer.get_unique_id()), "Bob holds battery"):
+		return false
 	_local.global_position = _panel_position("bob")
 	if not await _wait(
-		func(): return _yard.controls_hint == "R · Acionar repetidor",
+		func(): return _yard.controls_hint == "R · Instalar bateria",
 		"panel prompt visible",
 	):
 		return false
@@ -192,13 +212,19 @@ func _activate_together(role: String) -> bool:
 	if not await _wait(func(): return _flag("press-together"), "both walkers can activate"):
 		return false
 	_yard._request_repeater.rpc_id(1)
+	var navigation: Navigation = _level.get_node("Navigation")
+	if not await _wait(
+		func(): return _yard.battery_installed() and navigation._heard_repeater and not _yard.completed,
+		"broadcast is received before the result",
+	):
+		return false
 	if not await _wait(
 		func(): return _yard.completed and not _yard.waiting_for_group and _shows_result(),
 		"shared arrival and caption",
 	):
 		return false
 	await _tree.create_timer(0.35).timeout
-	if _yard._notice == Yard.MESSAGES[Yard.Result.REPEATER_COMPLETE]:
+	if _yard._notice in [Yard.MESSAGES[Yard.Result.REPEATER_COMPLETE], Yard.MESSAGES[Yard.Result.REPEATER_BATTERY]]:
 		_mark(role + "-duplicate")
 	_mark(role + "-result", JSON.stringify(_yard._result))
 	return await _wait(func(): return _flag("result-confirmed"), "host verified completion was unique")
