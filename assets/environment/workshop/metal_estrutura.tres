@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environment/workshop/metal_pintado.png" id="1"]
+
+[resource]
+albedo_color = Color(0.79, 0.83, 0.79, 1)
+albedo_texture = ExtResource("1")
+roughness = 0.85
+uv1_triplanar = true
+uv1_scale = Vector3(0.95, 0.95, 0.95)
+uv1_world_triplanar = true

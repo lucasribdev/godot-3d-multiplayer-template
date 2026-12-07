@@ -1,8 +1,13 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://assets/environment/props/SM_WoodenCrate_01.glb" id="1_crate"]
+[ext_resource type="PackedScene" path="res://assets/environment/workshop/caixa_oficina.glb" id="1_crate"]
 
 [ext_resource type="Script" path="res://scripts/level/serra_terrain.gd" id="2_serra"]
+[ext_resource type="Material" path="res://assets/environment/workshop/reboco.tres" id="2_reboco"]
+[ext_resource type="Material" path="res://assets/environment/workshop/concreto.tres" id="3_concreto"]
+[ext_resource type="Material" path="res://assets/environment/workshop/madeira.tres" id="4_madeira"]
+[ext_resource type="Material" path="res://assets/environment/workshop/metal_estrutura.tres" id="5_metal_estrutura"]
+[ext_resource type="Texture2D" path="res://assets/environment/workshop/marcas_piso.png" id="6_wear"]
 
 [sub_resource type="StandardMaterial3D" id="Material_Floor"]
 albedo_color = Color(0.35, 0.4, 0.3, 1)
@@ -122,7 +127,7 @@ size = Vector3(76, 1, 0.5)
 size = Vector3(76, 1, 0.5)
 
 [sub_resource type="BoxMesh" id="Mesh_GaragePaving"]
-material = SubResource("Material_GarageConcrete")
+material = ExtResource("3_concreto")
 size = Vector3(28, 0.025, 24)
 
 [sub_resource type="BoxMesh" id="Mesh_StationPaving"]
@@ -206,35 +211,35 @@ material = SubResource("Material_Cream")
 size = Vector3(13, 0.1, 0.48)
 
 [sub_resource type="BoxMesh" id="Mesh_GarageRoof"]
-material = SubResource("Material_GarageSteel")
+material = ExtResource("5_metal_estrutura")
 size = Vector3(11, 0.3, 11)
 
 [sub_resource type="BoxShape3D" id="Shape_GarageRoof"]
 size = Vector3(11, 0.3, 11)
 
 [sub_resource type="BoxMesh" id="Mesh_GarageBack"]
-material = SubResource("Material_GaragePlaster")
+material = ExtResource("2_reboco")
 size = Vector3(11, 3.8, 0.35)
 
 [sub_resource type="BoxShape3D" id="Shape_GarageBack"]
 size = Vector3(11, 3.8, 0.35)
 
 [sub_resource type="BoxMesh" id="Mesh_GaragePostWest"]
-material = SubResource("Material_GarageSteel")
+material = ExtResource("5_metal_estrutura")
 size = Vector3(0.43, 4.5, 0.45)
 
 [sub_resource type="BoxShape3D" id="Shape_GaragePostWest"]
 size = Vector3(0.43, 4.5, 0.45)
 
 [sub_resource type="BoxMesh" id="Mesh_GaragePostEast"]
-material = SubResource("Material_GarageSteel")
+material = ExtResource("5_metal_estrutura")
 size = Vector3(0.43, 4.5, 0.45)
 
 [sub_resource type="BoxShape3D" id="Shape_GaragePostEast"]
 size = Vector3(0.43, 4.5, 0.45)
 
 [sub_resource type="BoxMesh" id="Mesh_WorkshopBench"]
-material = SubResource("Material_BenchWood")
+material = ExtResource("4_madeira")
 size = Vector3(4, 0.95, 0.95)
 
 [sub_resource type="BoxShape3D" id="Shape_WorkshopBench"]
@@ -323,19 +328,19 @@ material = SubResource("Material_Asphalt")
 size = Vector3(0.035, 0.39, 0.53)
 
 [sub_resource type="BoxMesh" id="Mesh_GarageFascia"]
-material = SubResource("Material_GarageSteel")
+material = ExtResource("5_metal_estrutura")
 size = Vector3(10.9, 0.38, 0.16)
 
 [sub_resource type="BoxMesh" id="Mesh_BenchFrontRail"]
-material = SubResource("Material_GarageSteel")
+material = ExtResource("5_metal_estrutura")
 size = Vector3(3.93, 0.12, 0.024)
 
 [sub_resource type="BoxMesh" id="Mesh_GarageRoofRib"]
-material = SubResource("Material_GarageSteel")
+material = ExtResource("5_metal_estrutura")
 size = Vector3(10.96, 0.15, 0.16)
 
 [sub_resource type="BoxMesh" id="Mesh_GarageDado"]
-material = SubResource("Material_GarageSteel")
+material = ExtResource("5_metal_estrutura")
 size = Vector3(10.98, 0.96, 0.02)
 
 [sub_resource type="PlaneMesh" id="Mesh_WheelBayPaint"]
@@ -457,6 +462,61 @@ bottom_radius = 0.071
 height = 6.26
 radial_segments = 6
 rings = 0
+
+[sub_resource type="StandardMaterial3D" id="Material_WorkshopWear"]
+transparency = 1
+albedo_texture = ExtResource("6_wear")
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Material_WorkbenchBulb"]
+albedo_color = Color(1, 0.81, 0.56, 1)
+emission_enabled = true
+emission = Color(1, 0.60, 0.25, 1)
+emission_energy_multiplier = 0.52
+
+[sub_resource type="PlaneMesh" id="Mesh_WorkshopWear"]
+material = SubResource("Material_WorkshopWear")
+size = Vector2(7, 10)
+
+[sub_resource type="BoxMesh" id="Mesh_TimberBackboard"]
+material = ExtResource("4_madeira")
+size = Vector3(2.12, 0.94, 0.055)
+
+[sub_resource type="BoxMesh" id="Mesh_BackboardRail"]
+material = ExtResource("5_metal_estrutura")
+size = Vector3(1.76, 0.046, 0.047)
+
+[sub_resource type="BoxMesh" id="Mesh_WrenchHandle"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(0.036, 0.28, 0.019)
+
+[sub_resource type="CylinderMesh" id="Mesh_WrenchHead"]
+material = SubResource("Material_GarageSteel")
+top_radius = 0.039
+bottom_radius = 0.039
+height = 0.018
+radial_segments = 6
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_WorkbenchShade"]
+material = ExtResource("5_metal_estrutura")
+top_radius = 0.15
+bottom_radius = 0.33
+height = 0.17
+radial_segments = 10
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_WorkbenchBulb"]
+material = SubResource("Material_WorkbenchBulb")
+top_radius = 0.082
+bottom_radius = 0.082
+height = 0.034
+radial_segments = 10
+rings = 0
+
+[sub_resource type="BoxMesh" id="Mesh_WorkbenchLampSupport"]
+material = SubResource("Material_GarageSteel")
+size = Vector3(2.48, 0.075, 0.075)
 
 [node name="RoadTripGeometry" type="Node3D"]
 
@@ -701,6 +761,34 @@ spot_attenuation = 1.25
 spot_angle = 49.0
 spot_angle_attenuation = 2.0
 
+[node name="OilAndTyreMarks" type="MeshInstance3D" parent="Garage"]
+position = Vector3(0, 0.046, 1)
+cast_shadow = 0
+mesh = SubResource("Mesh_WorkshopWear")
+
+[node name="LampSupport" type="MeshInstance3D" parent="Garage"]
+position = Vector3(-6.48, 3.60, -6.31)
+mesh = SubResource("Mesh_WorkbenchLampSupport")
+
+[node name="WorkbenchShade" type="MeshInstance3D" parent="Garage"]
+position = Vector3(-7.69, 3.51, -6.31)
+mesh = SubResource("Mesh_WorkbenchShade")
+
+[node name="WorkbenchBulb" type="MeshInstance3D" parent="Garage"]
+position = Vector3(-7.69, 3.402, -6.31)
+cast_shadow = 0
+mesh = SubResource("Mesh_WorkbenchBulb")
+
+[node name="WorkbenchLight" type="SpotLight3D" parent="Garage"]
+position = Vector3(-7.69, 3.37, -6.31)
+rotation_degrees = Vector3(-95, 0, 0)
+light_color = Color(1, 0.73, 0.47, 1)
+light_energy = 2.35
+spot_range = 4.1
+spot_attenuation = 1.1
+spot_angle = 48.0
+spot_angle_attenuation = 1.6
+
 [node name="WheelBayNear" type="MeshInstance3D" parent="Garage"]
 position = Vector3(-3.25, 0.032, 2.16)
 cast_shadow = 0
@@ -748,6 +836,36 @@ shape = SubResource("Shape_GarageBack")
 [node name="PaintedBase" type="MeshInstance3D" parent="Garage/GarageBack"]
 position = Vector3(0, -1.42, 0.176)
 mesh = SubResource("Mesh_GarageDado")
+
+[node name="Toolboard" type="MeshInstance3D" parent="Garage/GarageBack"]
+position = Vector3(-4.30, -0.03, 0.203)
+mesh = SubResource("Mesh_TimberBackboard")
+
+[node name="Rail" type="MeshInstance3D" parent="Garage/GarageBack/Toolboard"]
+position = Vector3(0, 0.22, 0.052)
+mesh = SubResource("Mesh_BackboardRail")
+
+[node name="SpannerHandle" type="MeshInstance3D" parent="Garage/GarageBack/Toolboard"]
+position = Vector3(-0.54, 0.016, 0.066)
+rotation_degrees = Vector3(0, 0, -14)
+mesh = SubResource("Mesh_WrenchHandle")
+
+[node name="SpannerHead" type="MeshInstance3D" parent="Garage/GarageBack/Toolboard"]
+position = Vector3(-0.573, 0.147, 0.078)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_WrenchHead")
+
+[node name="SpareSpannerHandle" type="MeshInstance3D" parent="Garage/GarageBack/Toolboard"]
+position = Vector3(0.27, 0.025, 0.068)
+rotation_degrees = Vector3(0, 0, 11)
+scale = Vector3(0.8, 0.8, 0.8)
+mesh = SubResource("Mesh_WrenchHandle")
+
+[node name="SpareSpannerHead" type="MeshInstance3D" parent="Garage/GarageBack/Toolboard"]
+position = Vector3(0.25, 0.143, 0.08)
+rotation_degrees = Vector3(90, 0, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+mesh = SubResource("Mesh_WrenchHead")
 
 [node name="GaragePostWest" type="StaticBody3D" parent="Garage"]
 position = Vector3(-5.3, 2.25, 2.7)
