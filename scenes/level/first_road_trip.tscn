@@ -67,7 +67,6 @@ visible = false
 [node name="Wagon" parent="Environment/Vehicle" instance=ExtResource("3_body")]
 
 [node name="Dashboard" parent="Environment/Vehicle" instance=ExtResource("13_dashboard")]
-position = Vector3(0, 0, -0.245)
 
 [node name="SocketLabel2" type="Label3D" parent="Environment/Vehicle"]
 position = Vector3(1.1, 0.80, 1.12)

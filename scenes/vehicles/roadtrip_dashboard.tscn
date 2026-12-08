@@ -22,7 +22,7 @@ roughness = 0.5
 
 [sub_resource type="BoxMesh" id="DashTop"]
 material = SubResource("Dashboard")
-size = Vector3(1.38, 0.095, 0.26)
+size = Vector3(1.38, 0.095, 0.23)
 
 [sub_resource type="BoxMesh" id="DashFace"]
 material = SubResource("MoldedTrim")
@@ -54,20 +54,20 @@ rings = 0
 
 [sub_resource type="BoxMesh" id="MirrorArm"]
 material = SubResource("MoldedTrim")
-size = Vector3(0.03, 0.043, 0.34)
+size = Vector3(0.026, 0.211, 0.035)
 
 [sub_resource type="BoxMesh" id="MirrorHousing"]
 material = SubResource("MoldedTrim")
-size = Vector3(0.218, 0.068, 0.028)
+size = Vector3(0.252, 0.063, 0.020)
 
 [sub_resource type="BoxMesh" id="MirrorFace"]
 material = SubResource("Mirror")
-size = Vector3(0.198, 0.051, 0.006)
+size = Vector3(0.232, 0.049, 0.005)
 
 [node name="Dashboard" type="Node3D"]
 
 [node name="Top" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.855, 0.975)
+position = Vector3(0, 0.855, 0.965)
 rotation = Vector3(-0.09, 0, 0)
 mesh = SubResource("DashTop")
 
@@ -84,7 +84,7 @@ position = Vector3(0.27, 0.91, 1.032)
 mesh = SubResource("Vent")
 
 [node name="CabinRadio" type="Node3D" parent="."]
-position = Vector3(-0.052, 0.921, 0.994)
+position = Vector3(0, 0.921, 1.035)
 rotation = Vector3(0.92, 0, 0)
 
 [node name="Housing" type="MeshInstance3D" parent="CabinRadio"]
@@ -109,18 +109,18 @@ rotation = Vector3(1.5707963, 0, 0)
 mesh = SubResource("RadioKnob")
 
 [node name="RearviewMount" type="MeshInstance3D" parent="."]
-position = Vector3(-0.058, 1.326, 0.64)
-rotation = Vector3(0.29, 0, 0)
+position = Vector3(0, 1.243, 0.942)
+rotation = Vector3(-0.29, 0, 0)
 cast_shadow = 0
 mesh = SubResource("MirrorArm")
 
 [node name="Rearview" type="MeshInstance3D" parent="."]
-position = Vector3(-0.058, 1.257, 0.77)
+position = Vector3(0, 1.145, 0.976)
 cast_shadow = 0
-rotation = Vector3(-0.075, -0.15, 0)
+rotation = Vector3(-0.075, 0, 0)
 mesh = SubResource("MirrorHousing")
 
 [node name="Glass" type="MeshInstance3D" parent="Rearview"]
-position = Vector3(0, 0, -0.015)
+position = Vector3(0, 0, -0.011)
 cast_shadow = 0
 mesh = SubResource("MirrorFace")
