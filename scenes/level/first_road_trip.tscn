@@ -18,6 +18,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/vehicles/roadtrip_dashboard.tscn" id="13_dashboard"]
 
+[ext_resource type="PackedScene" path="res://assets/vehicles/roadtrip/roadtrip_tampa.glb" id="14_hatch"]
+
 [sub_resource type="StandardMaterial3D" id="Material_cargo_pad"]
 albedo_color = Color(0.21, 0.26, 0.24, 1)
 roughness = 0.9
@@ -88,7 +90,10 @@ outline_size = 8
 font_size = 32
 
 [node name="TrunkHinge" type="Node3D" parent="Environment/Vehicle"]
-position = Vector3(0, 0.32, -1.52)
+position = Vector3(0, 1.336, -1.551)
+
+[node name="Hatch" parent="Environment/Vehicle/TrunkHinge" instance=ExtResource("14_hatch")]
+position = Vector3(0, -1.336, 1.551)
 
 [node name="CargoSlot1" type="Marker3D" parent="Environment/Vehicle"]
 position = Vector3(0.40, 0.27, -1.25)

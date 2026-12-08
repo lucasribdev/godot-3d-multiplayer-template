@@ -50,9 +50,6 @@ func _ready() -> void:
 		_cargo[piece.piece_id] = piece
 	_cargo[battery.piece_id] = battery
 	seats.driver_hands_occupied = _hand_full
-	var hatch := seats.vehicle.get_node("Wagon").find_child("Porta-malas", true, false) as Node3D
-	if hatch != null:
-		hatch.reparent(_trunk_hinge)
 
 
 func _accepts_key(key: Key) -> bool:
@@ -496,7 +493,7 @@ func _process(delta: float) -> void:
 	for piece: Carryable in _cargo.values():
 		if piece.location == Carryable.Location.STOWED:
 			piece.global_transform = _cargo_pose(piece, piece.stored_slot)
-	_trunk_hinge.rotation.x = move_toward(_trunk_hinge.rotation.x, -1.45 if _trunk_near else 0.0, delta * 5.0)
+	_trunk_hinge.rotation.x = move_toward(_trunk_hinge.rotation.x, 1.45 if _trunk_near else 0.0, delta * 5.0)
 	_trunk_slots.visible = _trunk_near
 	if _trunk_near:
 		_trunk_slots.text = "Porta-malas\n1 · %s    2 · %s" % [_cargo_label(0), _cargo_label(1)]

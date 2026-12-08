@@ -59,9 +59,18 @@ func _run() -> void:
 		"late":
 			passed = await _battery_late() if battery_case else await _run_late()
 	if passed:
+		await _close_session(host)
+
+
+func _close_session(host: bool) -> void:
+	# Clients already acknowledged the final state. Let the host close the
+	# session before they exit so ENet can finish its final packets.
+	if host:
 		Network.leave_game()
-		await _tree.process_frame
-		_tree.quit()
+	elif not await _wait(func(): return not multiplayer.has_multiplayer_peer(), "host closed the cargo session"):
+		return
+	await _tree.process_frame
+	_tree.quit()
 
 
 func _run_solo() -> bool:
