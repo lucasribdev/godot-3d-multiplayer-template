@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="728" viewBox="0 0 1024 728">
+  <title>Rotas da Posse</title>
+  <desc>Mapa de papel do RoadTrip. O trecho comum passa pelo posto e pela ponte. Asfalto pelo vale à esquerda e terra pela encosta à direita se reencontram antes da antena.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2deb1"/><stop offset=".55" stop-color="#e8cf9b"/><stop offset="1" stop-color="#dec18b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="728" fill="url(#paper)"/>
+  <path d="M514 0L506 728H518L520 0Z" fill="#92632d" opacity=".10"/>
+  <path d="M0 364L1024 354V360L0 369Z" fill="#fff1c8" opacity=".26"/>
+  <rect x="19" y="19" width="986" height="690" rx="11" fill="none" stroke="#75572f" stroke-width="2.4"/>
+  <rect x="27" y="27" width="970" height="674" rx="8" fill="none" stroke="#9e7743"/>
+  <g fill="#513821" font-family="DejaVu Serif, serif">
+    <text x="55" y="83" font-size="46" font-weight="700">Rotas da Posse</text>
+    <path d="M55 105H506" fill="none" stroke="#765632" stroke-width="1.6"/>
+    <g fill="none" stroke="#8d754c" opacity=".34" stroke-width="2" stroke-linecap="round">
+      <path d="M691 307q55-33 89-7t83 17m-155 8q43-23 69-3t72 15m-128 5q31-14 53 2t59 11"/>
+      <path d="M684 355q70 5 100 29t97 6m-177-21q49 6 76 28t65 12m-115-23q22 4 46 23"/>
+      <path d="M101 427q36-30 82-19m-64 33q22-18 54-18"/>
+      <path d="M106 579q89-47 208-31m-187 47q87-39 173-31"/>
+    </g>
+    <path d="M71 492Q239 463 356 498T607 500T953 486" fill="none" stroke="#52808a" stroke-width="9" opacity=".52"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="525.0,641.0 525.0,626.3 545.4,610.5 549.6,602.0 543.6,593.5 535.6,584.9 525.0,563.3 525.0,507.0 525.0,456.0" stroke="#554637" stroke-width="13"/>
+      <polyline points="525.0,219.0 525.0,168.4 525.0,139.5 590.9,125.0" stroke="#554637" stroke-width="13"/>
+      <polyline points="525.0,456.0 453.3,437.8 373.6,416.5 339.2,395.2 305.4,364.8 305.4,313.2 323.7,288.9 351.1,264.6 398.7,252.4 465.5,237.2 525.0,219.0" stroke="#554637" stroke-width="13"/>
+      <polyline points="525.0,456.0 453.3,437.8 373.6,416.5 339.2,395.2 305.4,364.8 305.4,313.2 323.7,288.9 351.1,264.6 398.7,252.4 465.5,237.2 525.0,219.0" stroke="#f0db9d" stroke-width="2.8" stroke-dasharray="10 11"/>
+      <polyline points="525.0,456.0 566.1,431.7 598.2,395.2 598.2,358.8 583.9,331.4 607.0,291.9 584.6,252.4 525.0,219.0" stroke="#97552f" stroke-width="11"/>
+      <polyline points="525.0,456.0 566.1,431.7 598.2,395.2 598.2,358.8 583.9,331.4 607.0,291.9 584.6,252.4 525.0,219.0" stroke="#e8bb7b" stroke-width="2.5" stroke-dasharray="2 10"/>
+    </g>
+    <g stroke="#62492d" stroke-width="1.8" fill="none">
+      <path d="M261 327H194L175 315"/><path d="M594 335L685 345H738"/>
+      <path d="M523 508H659"/><path d="M432 555H510"/><path d="M412 207H483L511 193"/>
+      <path d="M575 454H628"/><path d="M525 641H449"/>
+    </g>
+    <g font-size="23" font-weight="700">
+      <text x="78" y="307">Asfalto</text>
+      <text x="753" y="344">Terra</text>
+      <text x="668" y="512">Ponte</text>
+      <text x="280" y="563">Posto velho</text>
+      <text x="130" y="211">Casa de manutenção</text>
+      <text x="636" y="459">Bifurcação</text>
+      <text x="331" y="650">Garagem</text>
+      <text x="654" y="135">Antena</text>
+      <text x="734" y="181" fill="#31566a">Caixa-d’água azul</text>
+    </g>
+    <g font-size="18" font-style="italic">
+      <text x="79" y="332">Pelo vale</text>
+      <text x="754" y="369">Atalho pela encosta</text>
+      <text x="668" y="535" fill="#426a70">Sobre o córrego</text>
+    </g>
+    <g stroke="#65492d" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Bridge rails and deck -->
+      <path d="M511 491V521M539 491V521M511 498H539M511 515H539" stroke="#765335"/>
+      <!-- Gas station -->
+      <path d="M458 529H489V533H458ZM462 534V548M485 534V548M468 547V538H477V547"/>
+      <!-- Antenna -->
+      <path d="M591 126l13-29 13 29m-20-11h14m-7-18v-11m-9 5 9 6 9-6"/>
+      <!-- Blue water tank -->
+      <path d="M646 177L637 200m30-23 9 23m-36-7h33m-31-6 28 9"/>
+      <path d="M644 162Q656 155 669 162v13q-13 7-25 0Z" fill="#4a7a96" stroke="#31566a"/>
+      <path d="M670 174h47l10 4" stroke="#31566a" stroke-width="1.8"/>
+    </g>
+    <circle cx="525" cy="456" r="7" fill="#ead09b" stroke="#554637" stroke-width="3"/>
+    <text x="56" y="683" font-size="13" fill="#765c38">Traçado adaptado de © OpenStreetMap contributors · ODbL</text>
+  </g>
+</svg>
