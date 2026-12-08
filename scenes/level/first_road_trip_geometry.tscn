@@ -11,6 +11,8 @@
 
 [ext_resource type="Texture2D" path="res://assets/environment/workshop/reboco.png" id="7_station_plaster"]
 
+[ext_resource type="PackedScene" path="res://scenes/level/roadtrip_bridge.tscn" id="8_bridge"]
+
 [sub_resource type="StandardMaterial3D" id="Material_Floor"]
 albedo_color = Color(0.35, 0.4, 0.3, 1)
 roughness = 0.93
@@ -99,10 +101,17 @@ emission_energy_multiplier = 0.38
 
 [sub_resource type="BoxMesh" id="Mesh_Roadbed"]
 material = SubResource("Material_Floor")
-size = Vector3(76, 0.6, 208)
+size = Vector3(76, 0.6, 81.6)
 
 [sub_resource type="BoxShape3D" id="Shape_Roadbed"]
-size = Vector3(76, 0.6, 208)
+size = Vector3(76, 0.6, 81.6)
+
+[sub_resource type="BoxMesh" id="Mesh_NorthBank"]
+material = SubResource("Material_Floor")
+size = Vector3(76, 0.6, 121.6)
+
+[sub_resource type="BoxShape3D" id="Shape_NorthBank"]
+size = Vector3(76, 0.6, 121.6)
 
 [sub_resource type="BoxMesh" id="Mesh_WestLimit"]
 material = SubResource("Material_Wall")
@@ -138,7 +147,7 @@ size = Vector3(28, 0.025, 24)
 
 [sub_resource type="BoxMesh" id="Mesh_StationPaving"]
 material = SubResource("Material_GarageConcrete")
-size = Vector3(27, 0.025, 25)
+size = Vector3(27, 0.025, 19.1)
 
 [sub_resource type="BoxMesh" id="Mesh_MaintenanceApron"]
 material = SubResource("Material_GarageConcrete")
@@ -529,7 +538,7 @@ size = Vector3(2.48, 0.075, 0.075)
 [node name="Ground" type="Node3D" parent="."]
 
 [node name="Roadbed" type="StaticBody3D" parent="Ground"]
-position = Vector3(0, -0.3, 84)
+position = Vector3(0, -0.3, 20.8)
 collision_layer = 2
 collision_mask = 0
 
@@ -538,6 +547,20 @@ mesh = SubResource("Mesh_Roadbed")
 
 [node name="Collision" type="CollisionShape3D" parent="Ground/Roadbed"]
 shape = SubResource("Shape_Roadbed")
+
+[node name="NorthBank" type="StaticBody3D" parent="Ground"]
+position = Vector3(0, -0.3, 127.2)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground/NorthBank"]
+mesh = SubResource("Mesh_NorthBank")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground/NorthBank"]
+shape = SubResource("Shape_NorthBank")
+
+[node name="Bridge" parent="." instance=ExtResource("8_bridge")]
+position = Vector3(0, 0, 64)
 
 [node name="WestLimit" type="StaticBody3D" parent="Ground"]
 position = Vector3(-37.75, 0.5, 84)
@@ -592,18 +615,18 @@ mesh = SubResource("Mesh_GaragePaving")
 [node name="OutboundAsphalt" type="CSGPolygon3D" parent="Surfaces"]
 position = Vector3(0, 0.055, 0)
 rotation = Vector3(-1.5707963, 0, 0)
-polygon = PackedVector2Array(-4, -11.8, -4, -49, 4, -49, 4, -11.8)
+polygon = PackedVector2Array(-3.82093, -10.61657, -6.1601, -18.25549, -6.68959, -26.05714, -6.00633, -33.43456, -5.12819, -40.50346, -3.96718, -49.51133, 3.96718, -48.48867, 2.80819, -39.49654, 1.94633, -32.56544, 1.30959, -25.94286, 1.7001, -19.74451, 3.82093, -12.98343)
 depth = 0.025
 material = SubResource("Material_Asphalt")
 
 [node name="StationPaving" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(0, 0.017, 55)
+position = Vector3(0, 0.017, 52.05)
 mesh = SubResource("Mesh_StationPaving")
 
 [node name="LongAsphalt" type="CSGPolygon3D" parent="Surfaces"]
 position = Vector3(0, 0.055, 0)
 rotation = Vector3(-1.5707963, 0, 0)
-polygon = PackedVector2Array(-3.0729, -68.5607, 2.2035, -74.8924, 11.2256, -81.9096, 16.532, -88.1004, 20, -96.7703, 20, -98.5, 21.9, -99, 21.9, -110, 20, -110.5, 20, -112.2953, 16.4967, -121.9294, 10.2652, -129.0511, 2.2262, -135.0803, -3.0729, -141.4393, 3.0729, -146.5607, 7.7738, -140.9197, 15.7348, -134.9489, 23.5033, -126.0706, 28, -113.7047, 28, -110.5, 26.1, -110, 26.1, -99, 28, -98.5, 28, -95.2297, 23.468, -83.8996, 16.7744, -76.0904, 7.7965, -69.1076, 3.0729, -63.4393)
+polygon = PackedVector2Array(-2.431, -69.17651, 5.36913, -75.1456, 13.56307, -81.6605, 16.64636, -87.60554, 20.03684, -96.54163, 20.01274, -112.68102, 18.18208, -119.8069, 15.69742, -126.74324, 11.46278, -129.75386, 4.00675, -134.87211, -2.71312, -141.06079, 2.71312, -146.93921, 8.99325, -141.12789, 16.13722, -136.24614, 22.30258, -131.25676, 25.81792, -122.1931, 27.98726, -113.31898, 27.96316, -95.45837, 23.97364, -84.39446, 19.53693, -76.3395, 10.31087, -68.8544, 2.431, -62.82349)
 depth = 0.025
 material = SubResource("Material_Asphalt")
 
@@ -638,7 +661,7 @@ text = "PISTA ESTREITA"
 collision_layer = 2
 collision_mask = 0
 script = ExtResource("2_serra")
-centerline = PackedVector3Array(0, 0.044, 66, -4, 0.044, 74, -7.15, 0.044, 82.5, -8, 0.044, 86, -8, 0.39, 91, -8, 1.35, 98, -8, 2.6, 107, -8, 3.02, 114, -8, 2.64, 120, -7.65, 1.83, 126, -6.1, 0.67, 133, -4.4, 0.12, 137, 0, 0.035, 144)
+centerline = PackedVector3Array(0, 0.044, 66, -4.49, 0.044, 74, -8.14, 0.044, 82.5, -8, 0.044, 86, -9.06, 0.39, 91, -8, 1.35, 98, -6.44, 2.6, 107, -7.64, 3.02, 114, -8.96, 2.64, 120, -8.89, 1.83, 126, -6.51, 0.67, 133, -4.65, 0.12, 137, 0, 0.035, 144)
 ridge_heights = PackedFloat32Array(-0.08, -0.08, 0.05, 0.6, 2.15, 5.0, 7.7, 7.9, 6.7, 4.1, 0.35, 0.02, -0.08)
 mud = SubResource("Material_Dirt")
 grass = SubResource("Material_Floor")
@@ -668,86 +691,79 @@ position = Vector3(0, 0.018, 168)
 mesh = SubResource("Mesh_ArrivalPaving")
 
 [node name="InboundStripe0" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(0, 0.066, 16)
+position = Vector3(-1.30083, 0.066, 16)
+rotation = Vector3(0, -0.30035, 0)
 mesh = SubResource("Mesh_InboundStripe0")
 
 [node name="InboundStripe1" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(0, 0.066, 21)
+position = Vector3(-2.36143, 0.066, 21)
+rotation = Vector3(0, -0.06562, 0)
 mesh = SubResource("Mesh_InboundStripe1")
 
 [node name="InboundStripe2" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(0, 0.066, 26)
+position = Vector3(-2.69, 0.066, 26)
+rotation = Vector3(0, -0.06562, 0)
 mesh = SubResource("Mesh_InboundStripe2")
 
 [node name="InboundStripe3" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(0, 0.066, 31)
+position = Vector3(-2.21857, 0.066, 31)
+rotation = Vector3(0, 0.09401, 0)
 mesh = SubResource("Mesh_InboundStripe3")
 
 [node name="InboundStripe4" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(0, 0.066, 36)
+position = Vector3(-1.65714, 0.066, 36)
+rotation = Vector3(0, 0.12365, 0)
 mesh = SubResource("Mesh_InboundStripe4")
 
 [node name="InboundStripe5" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(0, 0.066, 41)
+position = Vector3(-1.03111, 0.066, 41)
+rotation = Vector3(0, 0.12818, 0)
 mesh = SubResource("Mesh_InboundStripe5")
 
 [node name="AsphaltStripe0" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(2.5, 0.071, 69)
-rotation = Vector3(0, 0.69474, 0)
+position = Vector3(3.92, 0.071, 69)
+rotation = Vector3(0, 0.91757, 0)
 mesh = SubResource("Mesh_AsphaltStripe0")
 
 [node name="AsphaltStripe1" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(9.5, 0.071, 75.5)
-rotation = Vector3(0, 0.90975, 0)
+position = Vector3(12.195, 0.071, 75.5)
+rotation = Vector3(0, 0.89382, 0)
 mesh = SubResource("Mesh_AsphaltStripe1")
 
 [node name="AsphaltStripe2" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(17, 0.071, 82.5)
-rotation = Vector3(0, 0.70863, 0)
+position = Vector3(18.43, 0.071, 82.5)
+rotation = Vector3(0, 0.49292, 0)
 mesh = SubResource("Mesh_AsphaltStripe2")
 
 [node name="AsphaltStripe3" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(22, 0.071, 91)
-rotation = Vector3(0, 0.38051, 0)
+position = Vector3(22.155, 0.071, 91)
+rotation = Vector3(0, 0.3535, 0)
 mesh = SubResource("Mesh_AsphaltStripe3")
 
 [node name="AsphaltStripe4" type="MeshInstance3D" parent="Surfaces"]
 position = Vector3(24, 0.071, 104.5)
+rotation = Vector3(0, 0, 0)
 mesh = SubResource("Mesh_AsphaltStripe4")
 
 [node name="AsphaltStripe5" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(22, 0.071, 118.5)
-rotation = Vector3(0, -0.34877, 0)
+position = Vector3(22.625, 0.071, 118.5)
+rotation = Vector3(0, -0.24498, 0)
 mesh = SubResource("Mesh_AsphaltStripe5")
 
 [node name="AsphaltStripe6" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(16.5, 0.071, 128)
-rotation = Vector3(0, -0.71883, 0)
+position = Vector3(19.375, 0.071, 128)
+rotation = Vector3(0, -0.35877, 0)
 mesh = SubResource("Mesh_AsphaltStripe6")
 
 [node name="AsphaltStripe7" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(9, 0.071, 135)
-rotation = Vector3(0, -0.92730, 0)
+position = Vector3(10.88, 0.071, 135)
+rotation = Vector3(0, -0.97026, 0)
 mesh = SubResource("Mesh_AsphaltStripe7")
 
 [node name="AsphaltStripe8" type="MeshInstance3D" parent="Surfaces"]
-position = Vector3(2.5, 0.071, 141)
-rotation = Vector3(0, -0.69474, 0)
+position = Vector3(3.25, 0.071, 141)
+rotation = Vector3(0, -0.82538, 0)
 mesh = SubResource("Mesh_AsphaltStripe8")
-
-[node name="DirtTrackWest" type="CSGPolygon3D" parent="Surfaces"]
-position = Vector3(0, 0.085, 0)
-rotation = Vector3(-1.5707963, 0, 0)
-polygon = PackedVector2Array(-5.7128, -73.959, -9.72, -84.9789, -9.72, -124.0161, -6.7158, -135.0316, -6.4842, -134.9684, -9.48, -123.9839, -9.48, -85.0211, -5.4872, -74.041)
-depth = 0.025
-material = SubResource("Material_Amber")
-
-[node name="DirtTrackEast" type="CSGPolygon3D" parent="Surfaces"]
-position = Vector3(0, 0.085, 0)
-rotation = Vector3(-1.5707963, 0, 0)
-polygon = PackedVector2Array(-2.5128, -73.959, -6.52, -84.9789, -6.52, -124.0161, -3.5158, -135.0316, -3.2842, -134.9684, -6.28, -123.9839, -6.28, -85.0211, -2.2872, -74.041)
-depth = 0.025
-material = SubResource("Material_Amber")
 
 [node name="FinishStripe" type="MeshInstance3D" parent="Surfaces"]
 position = Vector3(0, 0.085, 159.5)
@@ -1129,7 +1145,7 @@ modulate = Color(1, 0.92, 0.72, 1)
 outline_size = 10
 font_size = 37
 pixel_size = 0.012
-text = "BARRO · SUBIDA →"
+text = "TERRA · ENCOSTA →"
 
 [node name="AsphaltChoice" type="Label3D" parent="Station"]
 position = Vector3(9, 2.45, 70)
@@ -1138,7 +1154,7 @@ modulate = Color(0.8, 0.96, 1, 1)
 outline_size = 10
 font_size = 37
 pixel_size = 0.012
-text = "← ASFALTO · CONTORNO"
+text = "← ASFALTO · VALE"
 
 [node name="MetalSoffit" type="MeshInstance3D" parent="Station/StationRoof"]
 position = Vector3(0, -0.166, 0)
@@ -1564,16 +1580,22 @@ position = Vector3(-7.2, 0, 170)
 position = Vector3(0, 0, 8)
 
 [node name="P01" type="Marker3D" parent="Routes/Approach"]
-position = Vector3(0, 0, 23)
+position = Vector3(-2.23, 0, 19)
 
 [node name="P02" type="Marker3D" parent="Routes/Approach"]
-position = Vector3(0, 0, 40)
+position = Vector3(-2.69, 0, 26)
 
 [node name="P03" type="Marker3D" parent="Routes/Approach"]
-position = Vector3(0, 0, 52)
+position = Vector3(-2.03, 0, 33)
 
 [node name="P04" type="Marker3D" parent="Routes/Approach"]
-position = Vector3(0, 0, 62)
+position = Vector3(-1.16, 0, 40)
+
+[node name="P05" type="Marker3D" parent="Routes/Approach"]
+position = Vector3(0, 0, 52)
+
+[node name="P06" type="Marker3D" parent="Routes/Approach"]
+position = Vector3(0, 0, 64)
 
 [node name="Asphalt" type="Node3D" parent="Routes"]
 
@@ -1581,13 +1603,13 @@ position = Vector3(0, 0, 62)
 position = Vector3(0, 0, 66)
 
 [node name="P01" type="Marker3D" parent="Routes/Asphalt"]
-position = Vector3(5, 0, 72)
+position = Vector3(7.84, 0, 72)
 
 [node name="P02" type="Marker3D" parent="Routes/Asphalt"]
-position = Vector3(14, 0, 79)
+position = Vector3(16.55, 0, 79)
 
 [node name="P03" type="Marker3D" parent="Routes/Asphalt"]
-position = Vector3(20, 0, 86)
+position = Vector3(20.31, 0, 86)
 
 [node name="P04" type="Marker3D" parent="Routes/Asphalt"]
 position = Vector3(24, 0, 96)
@@ -1596,15 +1618,18 @@ position = Vector3(24, 0, 96)
 position = Vector3(24, 0, 113)
 
 [node name="P06" type="Marker3D" parent="Routes/Asphalt"]
-position = Vector3(20, 0, 124)
+position = Vector3(22, 0, 121)
 
 [node name="P07" type="Marker3D" parent="Routes/Asphalt"]
-position = Vector3(13, 0, 132)
+position = Vector3(19, 0, 129)
 
 [node name="P08" type="Marker3D" parent="Routes/Asphalt"]
-position = Vector3(5, 0, 138)
+position = Vector3(13.8, 0, 133)
 
 [node name="P09" type="Marker3D" parent="Routes/Asphalt"]
+position = Vector3(6.5, 0, 138)
+
+[node name="P10" type="Marker3D" parent="Routes/Asphalt"]
 position = Vector3(0, 0, 144)
 
 [node name="Dirt" type="Node3D" parent="Routes"]
@@ -1613,21 +1638,24 @@ position = Vector3(0, 0, 144)
 position = Vector3(0, 0, 66)
 
 [node name="P01" type="Marker3D" parent="Routes/Dirt"]
-position = Vector3(-4, 0, 74)
+position = Vector3(-4.49, 0.044, 74)
 
 [node name="P02" type="Marker3D" parent="Routes/Dirt"]
-position = Vector3(-8, 0.04, 86)
+position = Vector3(-8, 0.044, 86)
 
 [node name="P03" type="Marker3D" parent="Routes/Dirt"]
-position = Vector3(-8, 2.6, 107)
+position = Vector3(-8, 1.35, 98)
 
 [node name="P04" type="Marker3D" parent="Routes/Dirt"]
-position = Vector3(-7.65, 1.83, 126)
+position = Vector3(-6.44, 2.6, 107)
 
 [node name="P05" type="Marker3D" parent="Routes/Dirt"]
-position = Vector3(-5.15, 0.37, 135)
+position = Vector3(-8.96, 2.64, 120)
 
 [node name="P06" type="Marker3D" parent="Routes/Dirt"]
+position = Vector3(-6.51, 0.67, 133)
+
+[node name="P07" type="Marker3D" parent="Routes/Dirt"]
 position = Vector3(0, 0, 144)
 
 [node name="Arrival" type="Node3D" parent="Routes"]

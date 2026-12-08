@@ -898,6 +898,8 @@ func _check_layout() -> bool:
 		"distinct asphalt and dirt mesh materials",
 	):
 		return false
+	if not _check_bridge():
+		return false
 	var roadbed := _road.get_node("Ground/Roadbed")
 	var old_wall := _ray(Vector3(16, 6, 16), Vector3(16, -2, 16))
 	var garage := _ray(Vector3(0, 6, -3), Vector3(0, 3, -3))
@@ -923,6 +925,22 @@ func _check_layout() -> bool:
 			and boundary.get("collider") == _road.get_node("Ground/NorthLimit")
 		),
 		"continuous roadbed and solid garage, pump, ridge and new north boundary",
+	)
+
+
+func _check_bridge() -> bool:
+	var bridge := _road.get_node("Bridge") as Node3D
+	var deck := _ray(bridge.to_global(Vector3(0, 2, 0)), bridge.to_global(Vector3(0, -1, 0)))
+	var stream := _ray(bridge.to_global(Vector3(6, 2, 0)), bridge.to_global(Vector3(6, -1, 0)))
+	var rail := _ray(bridge.to_global(Vector3(0, 0.3, 0)), bridge.to_global(Vector3(5, 0.3, 0)))
+	return _check(
+		(
+			deck.get("collider") == bridge.get_node("Deck")
+			and stream.get("collider") == bridge.get_node("Streambed")
+			and stream.position.y < deck.position.y
+			and rail.get("collider") == bridge.get_node("Rails")
+		),
+		"the shared route crosses a solid bridge over a lower streambed with colliding rails",
 	)
 
 
