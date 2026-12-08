@@ -271,7 +271,11 @@ func _drive_with_map() -> bool:
 		"remote wheel installation and boarding",
 	):
 		return false
-	if not await _board(0, false) or not await _drive_leg(_route_points(["Approach"]).slice(0, 4), 7.0):
+	var bay: Marker3D = _level.get_node("Environment/RoadTrip/Anchors/StationParking")
+	var approach := _route_points(["Approach"])
+	# Stop at the station approach even when more waypoints are added before it.
+	var to_station := approach.filter(func(point: Vector3) -> bool: return point.z <= bay.global_position.z)
+	if not await _board(0, false) or not await _drive_leg(to_station, 7.0):
 		return false
 	_mark("duo-station")
 	if not await _service_station_as_host() or not await _board(0, false):
