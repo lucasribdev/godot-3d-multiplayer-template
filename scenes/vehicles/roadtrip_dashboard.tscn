@@ -1,23 +1,23 @@
 [gd_scene format=3]
 
 [sub_resource type="StandardMaterial3D" id="Dashboard"]
-albedo_color = Color(0.255, 0.155, 0.095, 1)
+albedo_color = Color(0.23, 0.23, 0.23, 1)
 roughness = 0.86
 
 [sub_resource type="StandardMaterial3D" id="MoldedTrim"]
-albedo_color = Color(0.10, 0.105, 0.083, 1)
+albedo_color = Color(0.10, 0.10, 0.10, 1)
 roughness = 0.78
 
 [sub_resource type="StandardMaterial3D" id="DialGlass"]
-albedo_color = Color(0.37, 0.25, 0.12, 1)
+albedo_color = Color(0.35, 0.35, 0.35, 1)
 roughness = 0.58
 
 [sub_resource type="StandardMaterial3D" id="InstrumentLine"]
-albedo_color = Color(0.75, 0.57, 0.32, 1)
+albedo_color = Color(0.69, 0.69, 0.69, 1)
 roughness = 0.74
 
 [sub_resource type="StandardMaterial3D" id="Mirror"]
-albedo_color = Color(0.25, 0.23, 0.19, 1)
+albedo_color = Color(0.23, 0.23, 0.23, 1)
 roughness = 0.5
 
 [sub_resource type="BoxMesh" id="DashTop"]
@@ -109,13 +109,13 @@ rotation = Vector3(1.5707963, 0, 0)
 mesh = SubResource("RadioKnob")
 
 [node name="RearviewMount" type="MeshInstance3D" parent="."]
-position = Vector3(-0.058, 1.326, 0.808)
+position = Vector3(-0.058, 1.326, 0.64)
 rotation = Vector3(0.29, 0, 0)
 cast_shadow = 0
 mesh = SubResource("MirrorArm")
 
 [node name="Rearview" type="MeshInstance3D" parent="."]
-position = Vector3(-0.058, 1.257, 0.968)
+position = Vector3(-0.058, 1.257, 0.77)
 cast_shadow = 0
 rotation = Vector3(-0.075, -0.15, 0)
 mesh = SubResource("MirrorHousing")
